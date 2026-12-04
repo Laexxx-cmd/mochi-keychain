@@ -1659,10 +1659,15 @@
         lastCustomPreviewAdvance = performance.now();
         updateCustomGifControls();
         updateActiveButtonUI();
-        showFeedback(
-          `Loaded "${rec.name}" (${preparedGifFrames.length} frame(s), threshold ${gifThreshold}).`,
-          'success'
-        );
+
+        if (isConnected && bleCharacteristic && preparedGifFrames.length > 0) {
+          await uploadSelectedGifToMochi();
+        } else {
+          showFeedback(
+            `Loaded "${rec.name}" (${preparedGifFrames.length} frame(s), threshold ${gifThreshold}). Connect Keychain to send to hardware.`,
+            'success'
+          );
+        }
       } catch (err) {
         showFeedback(`Failed to load saved GIF: ${err.message}`, 'error');
       }
