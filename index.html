@@ -585,10 +585,7 @@
     let previewMood = '1';
     let previewLookX = 0;
     let previewTargetX = 0;
-    let previewLookY = 0;
-    let previewTargetY = 0;
     let previewBlinkStep = 0;
-    let doubleBlinkPending = false;
     let winkPhase = 0;
     let nextWinkAt = 0;
     let nextGlanceAt = 0;
@@ -601,10 +598,6 @@
     let bounceVx = 0.68;
     let bounceVy = 0.46;
     let bounceHappyUntil = 0;
-
-    let loveBurstUntil = 0;
-    let loveTapCount = 0;
-    let lovePointerX = 0;
 
     let isChargerPlugged = false;
     let chargeStartedAt = 0;
@@ -692,15 +685,12 @@
         feedbackBox.textContent = '';
         return;
       }
-      feedbackBox.classList.remove('hidden');
-      feedbackBox.className = 'rounded-xl border px-3.5 py-2.5 text-xs transition';
-      if (tone === 'error') {
-        feedbackBox.classList.add('border-rose-500/40', 'bg-rose-500/10', 'text-rose-200');
-      } else if (tone === 'success') {
-        feedbackBox.classList.add('border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-200');
-      } else {
-        feedbackBox.classList.add('border-amber-500/30', 'bg-amber-500/10', 'text-amber-200');
-      }
+      const toneClasses = {
+        error: 'border-rose-500/40 bg-rose-500/10 text-rose-200',
+        success: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
+        info: 'border-amber-500/30 bg-amber-500/10 text-amber-200',
+      };
+      feedbackBox.className = `rounded-xl border px-3.5 py-2.5 text-xs transition ${toneClasses[tone] || toneClasses.info}`;
       feedbackBox.textContent = message;
     }
 
@@ -710,6 +700,12 @@
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
+    }
+
+    function refreshAllControlsUI() {
+      renderSavedGifsAndLoopUI();
+      updateCustomGifControls();
+      updateActiveButtonUI();
     }
 
     function syncInvertVisuals() {
@@ -829,19 +825,15 @@
       batteryFill.style.width = `${clamped}%`;
       batteryText.textContent = `${clamped}%`;
 
-      if (clamped <= 20) {
-        batteryBadge.className =
-          'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 shadow-sm transition-colors';
-        batteryFill.className = 'h-full rounded-[1px] bg-rose-400 transition-all duration-300';
-      } else if (clamped <= 45) {
-        batteryBadge.className =
-          'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-300 shadow-sm transition-colors';
-        batteryFill.className = 'h-full rounded-[1px] bg-amber-400 transition-all duration-300';
-      } else {
-        batteryBadge.className =
-          'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-300 shadow-sm transition-colors';
-        batteryFill.className = 'h-full rounded-[1px] bg-emerald-400 transition-all duration-300';
-      }
+      const levelStyles =
+        clamped <= 20
+          ? ['border-rose-500/40 bg-rose-500/10 text-rose-300', 'bg-rose-400']
+          : clamped <= 45
+            ? ['border-amber-500/40 bg-amber-500/10 text-amber-300', 'bg-amber-400']
+            : ['border-emerald-500/40 bg-emerald-500/10 text-emerald-300', 'bg-emerald-400'];
+
+      batteryBadge.className = `inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-xs font-medium shadow-sm transition-colors ${levelStyles[0]}`;
+      batteryFill.className = `h-full rounded-[1px] transition-all duration-300 ${levelStyles[1]}`;
     }
 
     function handleBatteryNotification(event) {
@@ -967,9 +959,6 @@
         isCustomLoopPlaying = false;
         chargeStartedAt = performance.now();
         previewLookX = 0;
-        previewTargetX = 0;
-        previewLookY = 0;
-        previewTargetY = 0;
         previewBlinkStep = 0;
         if (isConnected && bleCharacteristic) await writeCommandByte('D');
         showFeedback('Charger plugged in: blush + squiggly mouth active.', 'success');
@@ -978,9 +967,7 @@
         if (isConnected && bleCharacteristic) await writeCommandByte(selectedCmd);
         showFeedback(`Charger unplugged: returned to ${COMMAND_META[selectedCmd].short}.`, 'info');
       }
-      renderSavedGifsAndLoopUI();
-      updateCustomGifControls();
-      updateActiveButtonUI();
+      refreshAllControlsUI();
     }
 
     function toggleMouthPreview() {
@@ -1039,9 +1026,7 @@
           isCustomLoopPlaying = false;
           lastLoopSlotBadgeIdx = -1;
           configurePreviewForCommand(nextCmd);
-          renderSavedGifsAndLoopUI();
-          updateActiveButtonUI();
-          updateCustomGifControls();
+          refreshAllControlsUI();
         }
       } else if (tag === 'SPD' || tag === 'SPEED' || tag === 'S') {
         const sp = parseFloat(parts[1]);
@@ -1084,8 +1069,9 @@
           if (!Number.isNaN(slot)) {
             loopSlotIdx = ((slot % customGifLoopEntries.length) + customGifLoopEntries.length) % customGifLoopEntries.length;
             loopSlotFrameIdx = 0;
-            loopSlotStartedAt = performance.now();
-            lastLoopFrameAdvance = performance.now();
+            const now = performance.now();
+            loopSlotStartedAt = now;
+            lastLoopFrameAdvance = now;
           }
         }
         isCustomLoopPlaying = active && customGifLoopEntries.length > 0;
@@ -1093,9 +1079,7 @@
           isCustomGifPlaying = false;
           isChargerPlugged = false;
         }
-        renderSavedGifsAndLoopUI();
-        updateActiveButtonUI();
-        updateCustomGifControls();
+        refreshAllControlsUI();
       } else if (tag === 'BAT' || tag === 'B') {
         const bat = parseInt(parts[1], 10);
         if (!Number.isNaN(bat)) {
@@ -1128,9 +1112,7 @@
           invertColors = parts[5] === '1' || parts[5].toLowerCase() === 'true';
           syncInvertVisuals();
         }
-        renderSavedGifsAndLoopUI();
-        updateActiveButtonUI();
-        updateCustomGifControls();
+        refreshAllControlsUI();
       }
     }
 
@@ -1272,9 +1254,7 @@
       isCustomLoopPlaying = false;
       isCustomGifPlaying = false;
       selectedCmd = cmd;
-      renderSavedGifsAndLoopUI();
-      updateActiveButtonUI();
-      updateCustomGifControls();
+      refreshAllControlsUI();
       configurePreviewForCommand(cmd);
 
       if (isConnected && bleCharacteristic) {
@@ -1383,16 +1363,6 @@
         reader.onerror = () => reject(new Error('Could not read file'));
         reader.readAsDataURL(file);
       });
-    }
-
-    function dataUrlToBlob(dataUrl) {
-      const parts = dataUrl.split(',');
-      const mimeMatch = parts[0].match(/data:([^;]+);base64/);
-      const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
-      const binaryStr = atob(parts[1]);
-      const bytes = new Uint8Array(binaryStr.length);
-      for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
-      return new Blob([bytes], { type: mime });
     }
 
     function updateCustomGifControls() {
@@ -1817,9 +1787,7 @@
         isCustomGifPlaying = preparedGifFrames.length > 0;
         customPreviewFrameIdx = 0;
         lastCustomPreviewAdvance = performance.now();
-        renderSavedGifsAndLoopUI();
-        updateCustomGifControls();
-        updateActiveButtonUI();
+        refreshAllControlsUI();
 
         if (preparedGifFrames.length > 0 && isConnected && bleCharacteristic) {
           await sendGifFramesToMochi(preparedGifFrames, rec.name);
@@ -1949,20 +1917,17 @@
             return;
           }
           loopCachedSlots = slots;
-          loopSlotIdx = 0;
-          while (loopSlotIdx < loopCachedSlots.length && (!loopCachedSlots[loopSlotIdx] || loopCachedSlots[loopSlotIdx].length === 0)) {
-            loopSlotIdx++;
-          }
-          if (loopSlotIdx >= loopCachedSlots.length) loopSlotIdx = 0;
+          loopSlotIdx = Math.max(
+            0,
+            slots.findIndex((arr) => Array.isArray(arr) && arr.length > 0)
+          );
           loopSlotFrameIdx = 0;
           const now = performance.now();
           loopSlotStartedAt = now;
           lastLoopFrameAdvance = now;
           lastLoopSlotBadgeIdx = loopSlotIdx;
           isCustomLoopPlaying = true;
-          renderSavedGifsAndLoopUI();
-          updateCustomGifControls();
-          updateActiveButtonUI();
+          refreshAllControlsUI();
           if (isConnected && bleCharacteristic) {
             await writeTextCommand(`LOOP:1:${loopSlotIdx}`);
           }
@@ -1973,12 +1938,154 @@
       } else {
         isCustomLoopPlaying = false;
         lastLoopSlotBadgeIdx = -1;
-        renderSavedGifsAndLoopUI();
-        updateCustomGifControls();
-        updateActiveButtonUI();
+        refreshAllControlsUI();
         if (isConnected && bleCharacteristic) {
           await writeTextCommand('LOOP:0');
         }
+      }
+    }
+
+    async function uploadCustomLoopToMochi() {
+      if (customGifLoopEntries.length === 0) return;
+      try {
+        const loopFrames = await buildFramesForCustomLoop();
+        if (loopFrames.length === 0) return;
+        preparedGifFrames = loopFrames;
+        isCustomLoopPlaying = false;
+        isCustomGifPlaying = true;
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        refreshAllControlsUI();
+        await sendGifFramesToMochi(loopFrames, `Sequential Loop (${customGifLoopEntries.length} GIFs)`);
+      } catch (err) {
+        showFeedback(`Failed to prepare loop: ${err.message}`, 'error');
+      }
+    }
+
+    async function handleGifFileSelected(event) {
+      const file = event && event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+      selectedGifFile = file;
+      selectedGifType = file.type || 'image/gif';
+      if (gifFileName) gifFileName.textContent = file.name;
+      try {
+        selectedGifDataUrl = await readFileAsDataUrl(file);
+        preparedGifFrames = await extractFramesFromSource(file, selectedGifType, gifThreshold);
+        isCustomLoopPlaying = false;
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        isCustomGifPlaying = preparedGifFrames.length > 0;
+        refreshAllControlsUI();
+      } catch (err) {
+        preparedGifFrames = [];
+        selectedGifDataUrl = null;
+        isCustomGifPlaying = false;
+        updateCustomGifControls();
+        showFeedback(`GIF conversion error: ${err.message}`, 'error');
+      }
+    }
+
+    async function handleThresholdChange(val) {
+      gifThreshold = parseInt(val, 10) || 135;
+      if (thresholdLabel) thresholdLabel.textContent = String(gifThreshold);
+      if (selectedGifFile) {
+        preparedGifFrames = await extractFramesFromSource(selectedGifDataUrl || selectedGifFile, selectedGifType, gifThreshold);
+        customPreviewFrameIdx = 0;
+        updateCustomGifControls();
+      }
+    }
+
+    async function uploadSelectedGifToMochi() {
+      if (preparedGifFrames.length === 0) return;
+      isCustomLoopPlaying = false;
+      isCustomGifPlaying = true;
+      customPreviewFrameIdx = 0;
+      lastCustomPreviewAdvance = performance.now();
+      refreshAllControlsUI();
+      if (isConnected && bleCharacteristic) {
+        await sendGifFramesToMochi(preparedGifFrames, (selectedGifFile && selectedGifFile.name) || 'Custom GIF');
+      }
+    }
+
+    async function toggleCustomGifPlayback() {
+      if (preparedGifFrames.length === 0) return;
+      isCustomGifPlaying = !isCustomGifPlaying;
+      if (isCustomGifPlaying) isCustomLoopPlaying = false;
+      customPreviewFrameIdx = 0;
+      lastCustomPreviewAdvance = performance.now();
+      refreshAllControlsUI();
+      if (isConnected && bleCharacteristic) {
+        await writeTextCommand(`GPLAY:${isCustomGifPlaying ? 1 : 0}`);
+      }
+    }
+
+    async function clearCustomGifEverywhere() {
+      preparedGifFrames = [];
+      selectedGifFile = null;
+      selectedGifDataUrl = null;
+      isCustomGifPlaying = false;
+      isCustomLoopPlaying = false;
+      customPreviewFrameIdx = 0;
+      if (gifFileName) gifFileName.textContent = 'Choose .gif, .png, or .jpg...';
+      if (gifFileInput) gifFileInput.value = '';
+      if (gifUploadProgressWrap) gifUploadProgressWrap.classList.add('hidden');
+      if (gifUploadProgressBar) gifUploadProgressBar.style.width = '0%';
+      refreshAllControlsUI();
+      if (isConnected && bleCharacteristic) await writeTextCommand('GCLEAR');
+    }
+
+    window.selectCommand = selectCommand;
+    window.toggleChargerSimulation = toggleChargerSimulation;
+    window.toggleMouthPreview = toggleMouthPreview;
+    window.toggleInvertColors = toggleInvertColors;
+    window.handleSpeedInput = handleSpeedInput;
+    window.handleSpeedCommit = handleSpeedCommit;
+    window.handleConnectClick = handleConnectClick;
+    window.handleDisconnectClick = handleDisconnectClick;
+    window.handleGifFileSelected = handleGifFileSelected;
+    window.handleThresholdChange = handleThresholdChange;
+    window.uploadSelectedGifToMochi = uploadSelectedGifToMochi;
+    window.toggleCustomGifPlayback = toggleCustomGifPlayback;
+    window.clearCustomGifEverywhere = clearCustomGifEverywhere;
+    window.saveCurrentGifToLibrary = saveCurrentGifToLibrary;
+    window.toggleCustomGifLoopPlayback = toggleCustomGifLoopPlayback;
+    window.uploadCustomLoopToMochi = uploadCustomLoopToMochi;
+    window.clearCustomGifLoop = clearCustomGifLoop;
+
+    // =========================================================================
+    // 128x64 OLED Eye & Mood Renderer
+    // =========================================================================
+    function configurePreviewForCommand(cmd) {
+      const now = performance.now();
+      previewBlinkStep = 0;
+      winkPhase = 0;
+      previewTargetX = 0;
+
+      if (cmd === '0') {
+        previewMood = '1';
+        nextRandomAt = now + 450;
+        nextBlinkAt = now + 2600;
+        nextGlanceAt = now + 2100;
+      } else if (cmd === '1') {
+        previewMood = '1';
+        previewTargetX = -7;
+        nextBlinkAt = now + 1850;
+        nextGlanceAt = now + 2800;
+      } else if (cmd === '8') {
+        previewMood = '8';
+        bounceX = 64;
+        bounceY = 32;
+        bounceVx = (Math.random() < 0.5 ? -1 : 1) * 0.72;
+        bounceVy = (Math.random() < 0.5 ? -1 : 1) * 0.48;
+        bounceHappyUntil = 0;
+      } else if (cmd === '3') {
+        previewMood = '3';
+        nextWinkAt = now + 450;
+      } else if (cmd === 'D') {
+        previewMood = 'D';
+        chargeStartedAt = now;
+      } else {
+        previewMood = cmd;
       }
     }
 
@@ -2458,7 +2565,6 @@
           if (roll < 0.28) {
             previewMood = '1';
             previewTargetX = Math.floor(Math.random() * 17) - 8;
-            previewTargetY = (Math.random() - 0.5) * 4;
             nextRandomAt = now + (5000 + Math.random() * 2500) / animSpeed;
             nextGlanceAt = now + (2000 + Math.random() * 1500) / animSpeed;
           } else if (roll < 0.44) {
@@ -2638,26 +2744,6 @@
       }
 
       requestAnimationFrame(renderPreviewFrame);
-    }
-
-    if (mochiCanvas) {
-      mochiCanvas.addEventListener('pointermove', (e) => {
-        const rect = mochiCanvas.getBoundingClientRect();
-        if (!rect.width) return;
-        const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-        lovePointerX = Math.max(-1, Math.min(1, relX));
-      });
-      mochiCanvas.addEventListener('pointerdown', (e) => {
-        const rect = mochiCanvas.getBoundingClientRect();
-        if (rect.width) {
-          const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-          lovePointerX = Math.max(-1, Math.min(1, relX));
-        }
-        if (previewMood === 'A' || selectedCmd === 'A') {
-          loveTapCount += 1;
-          loveBurstUntil = performance.now() + 900 / animSpeed;
-        }
-      });
     }
 
     syncInvertVisuals();
