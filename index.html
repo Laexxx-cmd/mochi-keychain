@@ -760,11 +760,6 @@
       lastSpeedSentVal = sp;
       return writeTextCommand(`S${sp.toFixed(2)}`);
     }
-      if (speedValueLabel) {
-        speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
-      }
-      return animSpeed;
-    }
 
     function enqueueBlePacket(bytes) {
       if (!isConnected || !bleCharacteristic) return Promise.resolve(false);
