@@ -1638,6 +1638,68 @@
       }
     }
 
+    async function sendGifFramesToMochi(frames, statusLabel) {
+      if (!Array.isArray(frames) || frames.length === 0) return false;
+
+      if (!isConnected || !bleCharacteristic) {
+        return false;
+      }
+
+      try {
+        isUploadingGif = true;
+        updateCustomGifControls();
+        if (gifUploadProgressWrap) gifUploadProgressWrap.classList.remove('hidden');
+
+        const defaultDelay = frames[0].delayMs || 120;
+        await writeTextCommand(`GSTART:${frames.length}:${defaultDelay}`);
+        await new Promise((r) => setTimeout(r, 45));
+
+        const totalFrames = frames.length;
+        for (let f = 0; f < totalFrames; f++) {
+          const frameObj = frames[f];
+          const bytes = frameObj.bitmap;
+          await writeTextCommand(`GFRM:${f}:${frameObj.delayMs}:${bytes.length}`);
+          await new Promise((r) => setTimeout(r, 25));
+
+          for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_BYTES) {
+            const chunk = bytes.slice(offset, Math.min(bytes.length, offset + BLE_CHUNK_BYTES));
+            await writeBinaryChunk(chunk);
+            await new Promise((r) => setTimeout(r, 15));
+
+            const overallProgress = Math.round(
+              (((f + offset / bytes.length) / totalFrames) * 100)
+            );
+            if (gifUploadProgressBar) gifUploadProgressBar.style.width = `${overallProgress}%`;
+            if (gifUploadProgressText) {
+              gifUploadProgressText.textContent = `Sending ${statusLabel} (${f + 1}/${totalFrames}, ${overallProgress}%)...`;
+            }
+          }
+        }
+
+        await writeTextCommand('GEND');
+        await new Promise((r) => setTimeout(r, 20));
+        await writeTextCommand('GPLAY:1');
+
+        if (gifUploadProgressBar) gifUploadProgressBar.style.width = '100%';
+        if (gifUploadProgressText) {
+          gifUploadProgressText.textContent = `Sent ${totalFrames} frame(s) (${statusLabel}) to Mochi!`;
+        }
+
+        showFeedback(
+          `Sent "${statusLabel}" (${totalFrames} frame(s)) to ${bleDevice.name || NAME_PREFIX}!`,
+          'success'
+        );
+        return true;
+      } catch (err) {
+        showFeedback(`Failed to send "${statusLabel}" to keychain: ${err.message}`, 'error');
+        return false;
+      } finally {
+        isUploadingGif = false;
+        updateCustomGifControls();
+        updateActiveButtonUI();
+      }
+    }
+
     async function loadSavedGifById(id) {
       const rec = savedGifRecords.find((r) => r.id === id);
       if (!rec) return;
@@ -1653,6 +1715,7 @@
         if (gifFileName) gifFileName.textContent = rec.name;
 
         preparedGifFrames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, gifThreshold);
+        isChargerPlugged = false;
         isCustomLoopPlaying = false;
         isCustomGifPlaying = preparedGifFrames.length > 0;
         customPreviewFrameIdx = 0;
@@ -1660,13 +1723,15 @@
         updateCustomGifControls();
         updateActiveButtonUI();
 
-        if (isConnected && bleCharacteristic && preparedGifFrames.length > 0) {
-          await uploadSelectedGifToMochi();
-        } else {
-          showFeedback(
-            `Loaded "${rec.name}" (${preparedGifFrames.length} frame(s), threshold ${gifThreshold}). Connect Keychain to send to hardware.`,
-            'success'
-          );
+        if (preparedGifFrames.length > 0) {
+          if (isConnected && bleCharacteristic) {
+            await sendGifFramesToMochi(preparedGifFrames, rec.name);
+          } else {
+            showFeedback(
+              `Loaded "${rec.name}" (${preparedGifFrames.length} frame(s), threshold ${gifThreshold}) in preview. Connect Keychain to send to hardware.`,
+              'info'
+            );
+          }
         }
       } catch (err) {
         showFeedback(`Failed to load saved GIF: ${err.message}`, 'error');
@@ -1883,54 +1948,11 @@
         return;
       }
 
-      try {
-        isUploadingGif = true;
-        updateCustomGifControls();
-        if (gifUploadProgressWrap) gifUploadProgressWrap.classList.remove('hidden');
-
-        const defaultDelay = preparedGifFrames[0].delayMs || 120;
-        await writeTextCommand(`GSTART:${preparedGifFrames.length}:${defaultDelay}`);
-        await new Promise((r) => setTimeout(r, 40));
-
-        const totalFrames = preparedGifFrames.length;
-        for (let f = 0; f < totalFrames; f++) {
-          const frameObj = preparedGifFrames[f];
-          const bytes = frameObj.bitmap;
-          await writeTextCommand(`GFRM:${f}:${frameObj.delayMs}:${bytes.length}`);
-          await new Promise((r) => setTimeout(r, 20));
-
-          for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_BYTES) {
-            const chunk = bytes.slice(offset, Math.min(bytes.length, offset + BLE_CHUNK_BYTES));
-            await writeBinaryChunk(chunk);
-            await new Promise((r) => setTimeout(r, 12));
-
-            const overallProgress = Math.round(
-              (((f + offset / bytes.length) / totalFrames) * 100)
-            );
-            if (gifUploadProgressBar) gifUploadProgressBar.style.width = `${overallProgress}%`;
-            if (gifUploadProgressText) {
-              gifUploadProgressText.textContent = `Uploading frame ${f + 1}/${totalFrames} (${overallProgress}%)...`;
-            }
-          }
-        }
-
-        await writeTextCommand('GEND');
-        if (gifUploadProgressBar) gifUploadProgressBar.style.width = '100%';
-        if (gifUploadProgressText) {
-          gifUploadProgressText.textContent = `Uploaded ${totalFrames} frame(s) to Mochi!`;
-        }
-
-        isCustomGifPlaying = true;
-        customPreviewFrameIdx = 0;
-        lastCustomPreviewAdvance = performance.now();
-        showFeedback(`Uploaded ${totalFrames} custom GIF frame(s) to ${bleDevice.name || NAME_PREFIX}!`, 'success');
-      } catch (err) {
-        showFeedback(`GIF upload failed: ${err.message}`, 'error');
-      } finally {
-        isUploadingGif = false;
-        updateCustomGifControls();
-        updateActiveButtonUI();
-      }
+      isCustomGifPlaying = true;
+      customPreviewFrameIdx = 0;
+      lastCustomPreviewAdvance = performance.now();
+      const label = (selectedGifFile && selectedGifFile.name) || 'Custom GIF';
+      await sendGifFramesToMochi(preparedGifFrames, label);
     }
 
     async function toggleCustomGifPlayback() {
