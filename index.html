@@ -182,7 +182,6 @@
         <button
           id="connectBtn"
           type="button"
-          onclick="handleConnectClick()"
           class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-500 px-4 py-3.5 text-sm font-semibold text-slate-950 shadow-lg shadow-blue-500/20 transition hover:bg-blue-400 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <span id="connectBtnLabel">Connect Keychain</span>
@@ -198,6 +197,8 @@
           Disconnect
         </button>
       </section>
+
+      <p id="connectionHint" role="status" aria-live="polite" class="text-xs text-slate-300">To use Bluetooth, open this HTML directly in Chrome or Edge, or serve it over HTTPS or localhost.</p>
 
       <!-- Scan Fallback Option if Prefix Filter Hides the Board -->
       <label class="flex cursor-pointer items-center justify-between rounded-xl border border-oled-border bg-oled-card/70 px-3.5 py-2 text-xs text-slate-300">
@@ -723,15 +724,4 @@ function GifReader(buf) {
         break;
 
       default:
-        throw new Error("Unknown gif block: 0x" + buf[p-1].toString(16));
-        break;
-    }
-  }
-
-  this.numFrames = function() {
-    return frames.length;
-  };
-
-  this.loopCount = function() {
-    return loop_count;
- ... (83 KB left)
+        throw new Error("Unknown gif block: 0x" + buf[p-1].toStri... (84 KB left)
