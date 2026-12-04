@@ -638,6 +638,9 @@
     let showMouth = true;
     let invertColors = false;
     let animSpeed = 1.0;
+    let bleWriteQueue = Promise.resolve();
+    let speedCommitTimer = null;
+    let lastHwSyncTs = 0;
 
     // =========================================================================
     // Mochi Live Preview Animation State (128x64 logical coordinates)
@@ -692,10 +695,10 @@
     const CUSTOM_LOOP_STORAGE_KEY = 'mochi_custom_gif_loop_v1';
     let gifDbPromise = null;
     let savedGifRecords = [];
-    let customGifLoopEntries = []; // [{ id: string, durationSec: number }]
+    let customGifLoopEntries = [];
     let isCustomLoopPlaying = false;
     let loopSlotIdx = 0;
-    let loopCachedSlots = []; // Pre-decoded array of frame arrays per loop slot
+    let loopCachedSlots = [];
     let loopSlotFrameIdx = 0;
     let loopSlotStartedAt = 0;
     let lastLoopFrameAdvance = 0;
@@ -771,30 +774,34 @@
     function resizeMochiCanvas() {
       if (!mochiCanvas || !ctx || !oledFrame) return;
 
-      const rect = oledFrame.getBoundingClientRect();
-      const availW = Math.max(128, (rect.width || 320) - 16);
-      const availH = Math.max(64, (rect.height || 144) - 16);
-      const aspect = OLED_WIDTH / OLED_HEIGHT;
+      try {
+        const rect = oledFrame.getBoundingClientRect();
+        const availW = Math.max(128, (rect.width || 320) - 16);
+        const availH = Math.max(64, (rect.height || 144) - 16);
+        const aspect = OLED_WIDTH / OLED_HEIGHT;
 
-      let cssW = Math.min(availW, 320);
-      let cssH = cssW / aspect;
-      if (cssH > availH) {
-        cssH = availH;
-        cssW = cssH * aspect;
+        let cssW = Math.min(availW, 320);
+        let cssH = cssW / aspect;
+        if (cssH > availH) {
+          cssH = availH;
+          cssW = cssH * aspect;
+        }
+
+        const targetCssW = Math.max(128, Math.round(cssW));
+        const targetCssH = Math.max(64, Math.round(cssH));
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        mochiCanvas.style.width = `${targetCssW}px`;
+        mochiCanvas.style.height = `${targetCssH}px`;
+        mochiCanvas.width = Math.max(OLED_WIDTH, Math.round(OLED_WIDTH * dpr));
+        mochiCanvas.height = Math.max(OLED_HEIGHT, Math.round(OLED_HEIGHT * dpr));
+
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(mochiCanvas.width / OLED_WIDTH, mochiCanvas.height / OLED_HEIGHT);
+        ctx.imageSmoothingEnabled = false;
+      } catch (_err) {
+        // Ignore restricted canvas errors
       }
-
-      const targetCssW = Math.max(128, Math.round(cssW));
-      const targetCssH = Math.max(64, Math.round(cssH));
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-      mochiCanvas.style.width = `${targetCssW}px`;
-      mochiCanvas.style.height = `${targetCssH}px`;
-      mochiCanvas.width = Math.max(OLED_WIDTH, Math.round(OLED_WIDTH * dpr));
-      mochiCanvas.height = Math.max(OLED_HEIGHT, Math.round(OLED_HEIGHT * dpr));
-
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.scale(mochiCanvas.width / OLED_WIDTH, mochiCanvas.height / OLED_HEIGHT);
-      ctx.imageSmoothingEnabled = false;
     }
 
     function syncInvertVisuals() {
@@ -812,6 +819,35 @@
             'shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.98]';
         }
       }
+    }
+
+    function applySpeedValue(val) {
+      const parsed = parseFloat(val);
+      if (Number.isNaN(parsed)) return animSpeed;
+      animSpeed = Math.min(2.5, Math.max(0.25, Math.round(parsed * 20) / 20));
+      if (speedSlider && parseFloat(speedSlider.value) !== animSpeed) {
+        speedSlider.value = animSpeed.toFixed(2);
+      }
+      if (speedValueLabel) {
+        speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
+      }
+      return animSpeed;
+    }
+
+    function enqueueBlePacket(bytes) {
+      if (!isConnected || !bleCharacteristic) return Promise.resolve(false);
+      bleWriteQueue = bleWriteQueue
+        .catch(() => {})
+        .then(async () => {
+          if (!isConnected || !bleCharacteristic) return false;
+          if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
+            await bleCharacteristic.writeValueWithResponse(bytes);
+          } else {
+            await bleCharacteristic.writeValue(bytes);
+          }
+          return true;
+        });
+      return bleWriteQueue;
     }
 
     async function toggleInvertColors() {
@@ -1027,23 +1063,30 @@
     }
 
     function handleSpeedInput(val) {
-      const parsed = parseFloat(val);
-      if (Number.isNaN(parsed)) return;
-      animSpeed = Math.min(2.5, Math.max(0.25, parsed));
-      if (speedValueLabel) {
-        speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
+      const sp = applySpeedValue(val);
+      if (speedCommitTimer) {
+        clearTimeout(speedCommitTimer);
+      }
+      if (isConnected && bleCharacteristic) {
+        speedCommitTimer = setTimeout(() => {
+          writeTextCommand(`S${sp.toFixed(2)}`);
+        }, 90);
       }
     }
 
     async function handleSpeedCommit(val) {
-      handleSpeedInput(val);
+      if (speedCommitTimer) {
+        clearTimeout(speedCommitTimer);
+        speedCommitTimer = null;
+      }
+      const sp = applySpeedValue(val);
       if (isConnected && bleCharacteristic) {
-        const sent = await writeTextCommand(`S${animSpeed.toFixed(2)}`);
+        const sent = await writeTextCommand(`S${sp.toFixed(2)}`);
         if (sent) {
-          showFeedback(`Sent speed ${animSpeed.toFixed(2)}× to ${bleDevice.name || NAME_PREFIX}.`, 'success');
+          showFeedback(`Synced speed ${sp.toFixed(2)}× with ${bleDevice.name || NAME_PREFIX}.`, 'success');
         }
       } else {
-        showFeedback(`Preview speed set to ${animSpeed.toFixed(2)}×.`, 'info');
+        showFeedback(`Preview speed set to ${sp.toFixed(2)}×.`, 'info');
       }
     }
 
@@ -1056,6 +1099,7 @@
       const text = new TextDecoder().decode(val).trim();
       if (!text) return;
 
+      lastHwSyncTs = performance.now();
       const parts = text.split(':');
       const tag = parts[0].toUpperCase();
 
@@ -1075,9 +1119,7 @@
       } else if (tag === 'SPD' || tag === 'SPEED' || tag === 'S') {
         const sp = parseFloat(parts[1]);
         if (!Number.isNaN(sp)) {
-          animSpeed = Math.min(2.5, Math.max(0.25, sp));
-          if (speedSlider) speedSlider.value = animSpeed.toFixed(2);
-          if (speedValueLabel) speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
+          applySpeedValue(sp);
         }
       } else if (tag === 'CHG' || tag === 'CHARGING') {
         const chg = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
@@ -1114,14 +1156,13 @@
           const m = parts[1].toUpperCase();
           hwSyncedMode = m;
           selectedCmd = m;
+          isChargerPlugged = m === 'D';
           configurePreviewForCommand(m);
         }
         if (parts[2] !== undefined) {
           const sp = parseFloat(parts[2]);
           if (!Number.isNaN(sp)) {
-            animSpeed = Math.min(2.5, Math.max(0.25, sp));
-            if (speedSlider) speedSlider.value = animSpeed.toFixed(2);
-            if (speedValueLabel) speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
+            applySpeedValue(sp);
           }
         }
         if (parts[3] !== undefined) {
@@ -1135,6 +1176,7 @@
           invertColors = parts[5] === '1' || parts[5].toLowerCase() === 'true';
           syncInvertVisuals();
         }
+        renderSavedGifsAndLoopUI();
         updateActiveButtonUI();
         updateCustomGifControls();
       }
@@ -2218,22 +2260,12 @@
     async function writeTextCommand(str) {
       if (!isConnected || !bleCharacteristic) return false;
       const encoded = new TextEncoder().encode(str);
-      if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
-        await bleCharacteristic.writeValueWithResponse(encoded);
-      } else {
-        await bleCharacteristic.writeValue(encoded);
-      }
-      return true;
+      return enqueueBlePacket(encoded);
     }
 
     async function writeBinaryChunk(uint8Arr) {
       if (!isConnected || !bleCharacteristic) return false;
-      if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
-        await bleCharacteristic.writeValueWithResponse(uint8Arr);
-      } else {
-        await bleCharacteristic.writeValue(uint8Arr);
-      }
-      return true;
+      return enqueueBlePacket(uint8Arr);
     }
 
     async function uploadSelectedGifToMochi() {
@@ -2792,9 +2824,24 @@
       ctx.save();
       ctx.drawImage(frameCanvas, 0, 0, OLED_WIDTH, OLED_HEIGHT);
       if (invertColors) {
-        ctx.globalCompositeOperation = 'difference';
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+        const img = ctx.getImageData(0, 0, OLED_WIDTH, OLED_HEIGHT);
+        const data = img.data;
+        const bgR = 0xe8, bgG = 0xf4, bgB = 0xff;
+        const fgR = 0x07, fgG = 0x09, fgB = 0x0e;
+        for (let i = 0; i < data.length; i += 4) {
+          const isLit = data[i] > 100 || data[i + 1] > 100 || data[i + 2] > 100;
+          if (isLit) {
+            data[i] = fgR;
+            data[i + 1] = fgG;
+            data[i + 2] = fgB;
+          } else {
+            data[i] = bgR;
+            data[i + 1] = bgG;
+            data[i + 2] = bgB;
+          }
+          data[i + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
       }
       ctx.restore();
     }
@@ -2808,6 +2855,11 @@
       try {
         if (!mochiCanvas.width || !mochiCanvas.height) {
           resizeMochiCanvas();
+        }
+
+        if (isConnected && rxCharacteristic && now - lastHwSyncTs > 4500) {
+          lastHwSyncTs = now;
+          writeTextCommand('SYNC?');
         }
 
         const rawDelta = lastFrameTime ? Math.min(100, Math.max(0, now - lastFrameTime)) : 16.67;
@@ -2968,17 +3020,19 @@
             loopSlotFrameIdx = 0;
             loopSlotStartedAt = now;
             lastLoopFrameAdvance = now;
-            renderSavedGifsAndLoopUI();
-            updateActiveButtonUI();
+            if (activeModeLabel) {
+              const nextEntry = customGifLoopEntries[loopSlotIdx];
+              activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${slotCount} (${sanitizeLoopDuration(nextEntry.durationSec).toFixed(1)}s)`;
+            }
           }
 
-          const activeFrames = loopCachedSlots[loopSlotIdx % loopCachedSlots.length] || [];
-          if (activeFrames.length > 0) {
-            const frameObj = activeFrames[loopSlotFrameIdx % activeFrames.length];
+          const currentSlotFrames = loopCachedSlots[loopSlotIdx] || [];
+          if (currentSlotFrames.length > 0) {
+            const frameObj = currentSlotFrames[loopSlotFrameIdx % currentSlotFrames.length];
             const stepDelay = Math.max(30, (frameObj.delayMs || 120) / animSpeed);
             if (now - lastLoopFrameAdvance >= stepDelay) {
               lastLoopFrameAdvance = now;
-              loopSlotFrameIdx = (loopSlotFrameIdx + 1) % activeFrames.length;
+              loopSlotFrameIdx = (loopSlotFrameIdx + 1) % currentSlotFrames.length;
             }
             if (frameObj && frameObj.canvas) {
               drawFrameCanvasWithInvert(frameObj.canvas);
