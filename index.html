@@ -9,7 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    if (window.tailwind) tailwind.config = {
+    tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
@@ -46,8 +46,19 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
+    .oled-screen-inverted {
+      background: radial-gradient(circle at 50% 45%, #f4f9ff 0%, #dce8f5 88%);
+      box-shadow:
+        inset 0 0 20px rgba(15, 23, 42, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.5);
+    }
+
     .oled-glow {
       filter: drop-shadow(0 0 8px rgba(224, 242, 254, 0.42));
+    }
+
+    .oled-glow-inverted {
+      filter: drop-shadow(0 0 6px rgba(15, 23, 42, 0.25));
     }
 
     /* Responsive 128x64 monochrome OLED canvas sizing */
@@ -58,19 +69,6 @@
       image-rendering: pixelated;
       image-rendering: crisp-edges;
     }
-
-    .gif-action, .gif-field {
-      border: 1px solid #232b3e;
-      border-radius: .5rem;
-      background: #171d2b;
-      color: #e2e8f0;
-      font: inherit;
-    }
-    .gif-action { padding: .3rem .6rem; font-weight: 500; }
-    .gif-action:hover:enabled { border-color: #475569; }
-    .gif-action:disabled { opacity: .4; cursor: not-allowed; }
-    .gif-delete { color: #fecdd3; }
-    .gif-field { display: block; width: 100%; margin-top: .35rem; padding: .4rem .55rem; }
   </style>
 </head>
 <body class="min-h-screen bg-oled-bg text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-200">
@@ -119,9 +117,9 @@
         aria-label="Live OLED Preview"
         class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
       >
-        <div class="mb-2.5 flex items-center justify-between gap-2">
+        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
           <span class="text-xs font-medium text-slate-400">Live 128×64 OLED Preview</span>
-          <div class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center gap-1.5">
             <button
               id="plugSimBtn"
               type="button"
@@ -130,6 +128,15 @@
               class="shrink-0 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20 active:scale-[0.98]"
             >
               ⚡ Plug In
+            </button>
+            <button
+              id="invertColorsBtn"
+              type="button"
+              onclick="toggleInvertColors()"
+              aria-pressed="false"
+              class="shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.98]"
+            >
+              Invert: Off
             </button>
             <button
               id="mouthToggleBtn"
@@ -151,7 +158,7 @@
 
         <div
           id="oledFrame"
-          class="oled-screen relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-800/90 p-2"
+          class="oled-screen relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-800/90 p-2 transition-colors duration-200"
         >
           <canvas
             id="mochiCanvas"
@@ -308,42 +315,6 @@
             </button>
           </div>
 
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <label class="flex items-center gap-2 text-slate-300">
-              <input id="invertGif" type="checkbox" class="accent-blue-400" onchange="refreshConversion()" />
-              Invert colors
-            </label>
-            <button type="button" id="saveGif" class="gif-action" onclick="saveSelectedGif()">Save GIF</button>
-          </div>
-
-          <details class="rounded-xl border border-oled-border bg-oled-elevated/40 px-3 py-2 text-xs">
-            <summary class="cursor-pointer font-medium text-slate-200">Saved GIFs &amp; loops</summary>
-            <div class="mt-3 space-y-3">
-              <div>
-                <label for="savedGifs" class="text-slate-300">Saved GIFs</label>
-                <select id="savedGifs" class="gif-field" onchange="updateCustomGifControls()"></select>
-                <div class="mt-2 flex flex-wrap gap-2">
-                  <button type="button" id="loadGif" class="gif-action" onclick="loadSavedGif()">Load GIF</button>
-                  <button type="button" id="appendGif" class="gif-action" onclick="addLoopItem()">Add to loop</button>
-                  <button type="button" id="deleteGif" class="gif-action gif-delete" onclick="deleteLibraryGif()">Delete GIF</button>
-                </div>
-              </div>
-              <div class="border-t border-oled-border pt-3">
-                <label for="savedLoops" class="text-slate-300">Custom loops</label>
-                <select id="savedLoops" class="gif-field" onchange="openLoopDraft()"></select>
-                <input id="loopName" maxlength="80" placeholder="Loop name" aria-label="Loop name" class="gif-field" oninput="updateCustomGifControls()" />
-                <ol id="loopEntries" class="mt-2 space-y-1"></ol>
-                <p id="loopHint" class="my-2 text-[11px] text-slate-400"></p>
-                <div class="flex flex-wrap gap-2">
-                  <button type="button" id="saveLoop" class="gif-action" onclick="saveLoopDraft()">Save loop</button>
-                  <button type="button" id="playLoop" class="gif-action" onclick="playLoopDraft()">Play loop</button>
-                  <button type="button" id="deleteLoop" class="gif-action gif-delete" onclick="deleteLoopDraft()">Delete loop</button>
-                </div>
-              </div>
-              <p id="libraryStatus" role="status" class="text-[11px] text-slate-400"></p>
-            </div>
-          </details>
-
           <div id="gifUploadProgressWrap" class="hidden space-y-1">
             <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
               <div
@@ -352,6 +323,73 @@
               ></div>
             </div>
             <p id="gifUploadProgressText" class="text-[11px] text-slate-400"></p>
+          </div>
+
+          <!-- Saved GIFs Library, Per-GIF Brightness Threshold & Sequential Custom Loop Builder -->
+          <div class="space-y-2.5 rounded-xl border border-oled-border bg-oled-elevated/40 p-3 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-slate-200">Saved GIFs</span>
+              <button
+                id="saveCurrentGifBtn"
+                type="button"
+                onclick="saveCurrentGifToLibrary()"
+                disabled
+                class="rounded-lg border border-blue-500/40 bg-blue-500/15 px-2.5 py-1 text-[11px] font-semibold text-blue-200 transition hover:bg-blue-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Save GIF
+              </button>
+            </div>
+
+            <div id="savedGifList" class="space-y-1.5">
+              <p id="savedGifEmptyText" class="text-[11px] text-slate-400">
+                No saved GIFs yet. Choose a file and tap Save GIF.
+              </p>
+            </div>
+
+            <div class="space-y-2 border-t border-oled-border/80 pt-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-slate-200">Sequential GIF Loop</span>
+                <span id="customLoopCountBadge" class="font-mono text-[11px] text-slate-400">
+                  0 in loop
+                </span>
+              </div>
+
+              <div id="customLoopItems" class="space-y-1.5">
+                <span id="customLoopEmptyText" class="text-[11px] text-slate-400">
+                  Add saved GIFs below and use each slider to pick how long it plays one after another.
+                </span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="toggleCustomLoopBtn"
+                  type="button"
+                  onclick="toggleCustomGifLoopPlayback()"
+                  disabled
+                  class="flex-1 rounded-lg border border-blue-500/40 bg-blue-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-blue-200 transition hover:bg-blue-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Play Loop
+                </button>
+                <button
+                  id="uploadCustomLoopBtn"
+                  type="button"
+                  onclick="uploadCustomLoopToMochi()"
+                  disabled
+                  class="rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Send Loop
+                </button>
+                <button
+                  id="clearCustomLoopBtn"
+                  type="button"
+                  onclick="clearCustomGifLoop()"
+                  disabled
+                  class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Clear Loop
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -571,6 +609,7 @@
     // =========================================================================
     const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
     const CHARACTERISTIC_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+    const RX_CHARACTERISTIC_UUID = '6e400003-b5a3-f393-e0a9-e50e24dcca9e';
     const BATTERY_SERVICE_UUID = 'battery_service';
     const BATTERY_LEVEL_CHAR_UUID = 'battery_level';
     const NAME_PREFIX = 'MochiKeychain';
@@ -578,8 +617,8 @@
     // Logical OLED resolution (128x64 monochrome)
     const OLED_WIDTH = 128;
     const OLED_HEIGHT = 64;
-    const PHOSPHOR_COLOR = '#e8f4ff';
-    const SCREEN_BG_COLOR = '#07090e';
+    const DEFAULT_PHOSPHOR_COLOR = '#e8f4ff';
+    const DEFAULT_SCREEN_BG_COLOR = '#07090e';
 
     const COMMAND_META = {
       '0': { label: 'Auto Random Loop', short: 'Auto Random' },
@@ -599,12 +638,20 @@
 
     let bleDevice = null;
     let bleCharacteristic = null;
+    let rxCharacteristic = null;
     let batteryCharacteristic = null;
+    let hwSyncedMode = null;
+    let hwSyncedSpeed = null;
+    let hwSyncedCharging = null;
+    let hwSyncedGifPlaying = null;
+    let hwSyncedInvert = null;
+    let hwLastSyncAt = 0;
     let isConnected = false;
     let isConnecting = false;
     let batteryLevel = null;
     let selectedCmd = '0';
     let showMouth = true;
+    let invertColors = false;
     let animSpeed = 1.0;
 
     // =========================================================================
@@ -644,6 +691,8 @@
     const MAX_UPLOAD_FRAMES = 12;
     const BLE_CHUNK_BYTES = 180;
     let selectedGifFile = null;
+    let selectedGifDataUrl = null;
+    let selectedGifType = 'image/gif';
     let preparedGifFrames = [];
     let gifThreshold = 135;
     let isCustomGifPlaying = false;
@@ -651,290 +700,22 @@
     let lastCustomPreviewAdvance = 0;
     let isUploadingGif = false;
 
-    // =========================================================================
-    // Saved GIFs use the same store as the reference controller. New entries
-    // store the original File so threshold and inversion edits are reversible.
-    const element = id => document.getElementById(id);
-    const library = { gifs: [], loops: [], db: null, busy: false };
-    let loopDraft = [];
-    let selectedGifId = '';
-    let conversionVersion = 0;
-    let converting = false;
-    let playingFrames = [];
-    let playingTitle = '';
-    let playingKind = '';
-    let playingSpeed = 1;
-    let playbackPeriod = 0;
-    let bleSession = 0;
+    // Persistent GIF Library & Sequential Custom Loop State
+    const GIF_DB_NAME = 'MochiKeychainGifDB';
+    const GIF_DB_VERSION = 1;
+    const GIF_STORE_NAME = 'saved_gifs';
+    const CUSTOM_LOOP_STORAGE_KEY = 'mochi_custom_gif_loop_v1';
+    let gifDbPromise = null;
+    let savedGifRecords = [];
+    let customGifLoopEntries = []; // [{ id: string, durationSec: number }]
+    let isCustomLoopPlaying = false;
+    let loopSlotIdx = 0;
+    let loopSlotFrames = [];
+    let loopSlotFrameIdx = 0;
+    let loopSlotStartedAt = 0;
+    let lastLoopFrameAdvance = 0;
+    let isLoadingLoopSlot = false;
 
-    function transaction(stores, action) {
-      return new Promise((resolve, reject) => {
-        const tx = library.db.transaction(stores, 'readwrite');
-        tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(tx.error || new Error('Save interrupted.'));
-        try {
-          action(tx);
-        } catch (error) {
-          tx.abort();
-          reject(error);
-        }
-      });
-    }
-
-    async function readLibrary() {
-      const read = storeName => new Promise((resolve, reject) => {
-        const request = library.db.transaction(storeName).objectStore(storeName).getAll();
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      [library.gifs, library.loops] = await Promise.all([read('saved_gifs'), read('loops')]);
-      for (const records of [library.gifs, library.loops]) {
-        records.sort((a, b) => a.createdAt - b.createdAt);
-      }
-    }
-
-    async function initLibrary() {
-      try {
-        library.db = await new Promise((resolve, reject) => {
-          const request = indexedDB.open('MochiKeychainGifDB', 2);
-          request.onblocked = () => {
-            element('libraryStatus').textContent = 'Close other Mochi tabs to finish opening saved GIFs.';
-          };
-          request.onupgradeneeded = () => {
-            const db = request.result;
-            if (!db.objectStoreNames.contains('saved_gifs')) db.createObjectStore('saved_gifs', { keyPath: 'id' });
-            const loops = db.createObjectStore('loops', { keyPath: 'id' });
-            // Import the reference controller's single playlist if present.
-            try {
-              const ids = JSON.parse(localStorage.getItem('mochi_custom_gif_loop_v1'));
-              if (Array.isArray(ids) && ids.length) {
-                loops.put({ id: 'original-loop', name: 'My loop', items: ids, createdAt: Date.now() });
-              }
-            } catch (_) { /* A fresh profile has no previous loop. */ }
-          };
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
-        });
-        library.db.onversionchange = () => {
-          library.db.close();
-          library.db = null;
-          updateCustomGifControls();
-          element('libraryStatus').textContent = 'Reload to reopen saved GIFs.';
-        };
-        await readLibrary();
-        refreshLibraryMenus();
-        openLoopDraft();
-        element('libraryStatus').textContent = 'Saved in this browser on this site.';
-      } catch (error) {
-        library.db = null;
-        element('libraryStatus').textContent = 'GIF storage unavailable. ' + error.message;
-        updateCustomGifControls();
-      }
-    }
-
-    function fillMenu(id, records, emptyLabel, selectedValue) {
-      const menu = element(id);
-      menu.replaceChildren(new Option(emptyLabel, ''));
-      for (const record of records) menu.add(new Option(record.name, record.id));
-      menu.value = records.some(record => record.id === selectedValue) ? selectedValue : '';
-    }
-
-    function refreshLibraryMenus(gifId = element('savedGifs').value, loopId = element('savedLoops').value) {
-      fillMenu('savedGifs', library.gifs, 'Choose a saved GIF…', gifId);
-      fillMenu('savedLoops', library.loops, 'New loop…', loopId);
-      updateCustomGifControls();
-    }
-
-    async function libraryAction(action) {
-      if (!library.db || library.busy || isUploadingGif) return;
-      library.busy = true;
-      updateCustomGifControls();
-      try {
-        await action();
-      } catch (error) {
-        showFeedback('Could not update saved GIFs or loops. ' + error.message, 'error');
-      } finally {
-        library.busy = false;
-        updateCustomGifControls();
-      }
-    }
-
-    async function saveSelectedGif() {
-      if (!selectedGifFile || converting || !preparedGifFrames.length) return;
-      await libraryAction(async () => {
-        const existing = library.gifs.find(record => record.id === selectedGifId);
-        const record = {
-          id: existing?.id || crypto.randomUUID(), createdAt: existing?.createdAt || Date.now(),
-          name: selectedGifFile.name, file: selectedGifFile, threshold: gifThreshold,
-          inverted: element('invertGif').checked,
-        };
-        await transaction(['saved_gifs'], tx => tx.objectStore('saved_gifs').put(record));
-        await readLibrary();
-        selectedGifId = record.id;
-        refreshLibraryMenus(record.id);
-        drawLoopDraft();
-        showFeedback('Saved “' + record.name + '” with its threshold and color settings.', 'success');
-      });
-    }
-
-    function recordFile(record) {
-      if (record.file) return record.file;
-      const bytes = Uint8Array.from(atob(record.dataUrl.split(',')[1]), c => c.charCodeAt(0));
-      return new File([bytes], record.name, { type: record.mimeType || 'image/gif' });
-    }
-
-    function loadSavedGif() {
-      const record = library.gifs.find(row => row.id === element('savedGifs').value);
-      if (!record) return;
-      try {
-        chooseGif(recordFile(record), record.id, record.threshold, record.inverted);
-      } catch (error) {
-        showFeedback('Could not open GIF. ' + error.message, 'error');
-      }
-    }
-
-    async function deleteLibraryGif() {
-      const id = element('savedGifs').value;
-      if (!id) return;
-      await libraryAction(async () => {
-        await transaction(['saved_gifs', 'loops'], tx => {
-          tx.objectStore('saved_gifs').delete(id);
-          const cursor = tx.objectStore('loops').openCursor();
-          cursor.onsuccess = () => {
-            const entry = cursor.result;
-            if (!entry) return;
-            const record = entry.value;
-            if (record.items.includes(id)) {
-              record.items = record.items.filter(item => item !== id);
-              entry.update(record);
-            }
-            entry.continue();
-          };
-        });
-        if (selectedGifId === id) selectedGifId = '';
-        loopDraft = loopDraft.filter(item => item !== id);
-        await readLibrary();
-        refreshLibraryMenus();
-        drawLoopDraft();
-        showFeedback('Deleted the saved GIF and removed its entries from saved loops.', 'success');
-      });
-    }
-
-    function openLoopDraft() {
-      const record = library.loops.find(row => row.id === element('savedLoops').value);
-      const known = new Set(library.gifs.map(row => row.id));
-      loopDraft = (record?.items || []).filter(id => known.has(id));
-      element('loopName').value = record?.name || '';
-      drawLoopDraft();
-    }
-
-    function addLoopItem() {
-      const id = element('savedGifs').value;
-      if (!id || loopDraft.length >= MAX_UPLOAD_FRAMES) return;
-      loopDraft.push(id);
-      drawLoopDraft();
-    }
-
-    function drawLoopDraft() {
-      const list = element('loopEntries');
-      list.replaceChildren();
-      loopDraft.forEach((id, index) => {
-        const row = document.createElement('li');
-        row.className = 'flex items-center gap-1 text-[11px]';
-        const name = document.createElement('span');
-        name.className = 'min-w-0 flex-1 truncate text-slate-300';
-        name.textContent = (index + 1) + '. ' + (library.gifs.find(gif => gif.id === id)?.name || 'GIF');
-        row.append(name);
-        for (const [label, delta, symbol] of [['Move up', -1, '↑'], ['Move down', 1, '↓'], ['Remove', 0, '×']]) {
-          const button = document.createElement('button');
-          button.type = 'button';
-          button.className = 'gif-action';
-          button.textContent = symbol;
-          button.setAttribute('aria-label', label + ' entry ' + (index + 1));
-          button.disabled = index + delta < 0 || index + delta >= loopDraft.length;
-          button.onclick = () => {
-            if (isUploadingGif || library.busy) return;
-            loopDraft.splice(index, 1);
-            if (delta) loopDraft.splice(index + delta, 0, id);
-            drawLoopDraft();
-          };
-          row.append(button);
-        }
-        list.append(row);
-      });
-      element('loopHint').textContent = loopDraft.length
-        ? loopDraft.length + ' / 12 entries. Longer combinations share the 12 available frames.'
-        : 'Choose a saved GIF and use Add to loop. Add it again to repeat it.';
-      updateCustomGifControls();
-    }
-
-    async function saveLoopDraft() {
-      const name = element('loopName').value.trim();
-      if (!loopDraft.length || !name) return;
-      await libraryAction(async () => {
-        const existing = library.loops.find(row => row.id === element('savedLoops').value);
-        const record = { id: existing?.id || crypto.randomUUID(), createdAt: existing?.createdAt || Date.now(),
-          name, items: [...loopDraft] };
-        await transaction(['loops', 'saved_gifs'], tx => {
-          const keys = tx.objectStore('saved_gifs').getAllKeys();
-          keys.onsuccess = () => {
-            const valid = new Set(keys.result);
-            if (record.items.some(id => !valid.has(id))) tx.abort();
-            else tx.objectStore('loops').put(record);
-          };
-        });
-        await readLibrary();
-        refreshLibraryMenus(element('savedGifs').value, record.id);
-        showFeedback('Saved loop “' + name + '”.', 'success');
-      });
-    }
-
-    async function deleteLoopDraft() {
-      const id = element('savedLoops').value;
-      if (!id) return;
-      await libraryAction(async () => {
-        await transaction(['loops'], tx => tx.objectStore('loops').delete(id));
-        await readLibrary();
-        refreshLibraryMenus(element('savedGifs').value, '');
-        openLoopDraft();
-        showFeedback('Deleted the saved loop.', 'success');
-      });
-    }
-
-    async function buildLoopFrames() {
-      const clips = [];
-      const cache = new Map();
-      for (const id of loopDraft) {
-        if (!cache.has(id)) {
-          const record = library.gifs.find(row => row.id === id);
-          if (!record) throw new Error('A GIF in the loop is missing.');
-          cache.set(id, await extractFramesFromFile(recordFile(record), record.threshold, !!record.inverted));
-        }
-        clips.push(cache.get(id));
-      }
-      if (!clips.length || clips.length > MAX_UPLOAD_FRAMES) throw new Error('Choose between 1 and 12 entries.');
-      // Reserve a frame for every entry, then give spare slots to the most
-      // undersampled clip. Each representative frame holds its group's duration.
-      const counts = clips.map(() => 1);
-      for (let used = clips.length; used < MAX_UPLOAD_FRAMES; used++) {
-        let best = -1;
-        clips.forEach((clip, index) => {
-          if (counts[index] < clip.length &&
-              (best < 0 || clip.length / counts[index] > clips[best].length / counts[best])) best = index;
-        });
-        if (best < 0) break;
-        counts[best]++;
-      }
-      return clips.flatMap((clip, index) => Array.from({ length: counts[index] }, (_, slot) => {
-        const start = Math.floor(slot * clip.length / counts[index]);
-        const end = Math.floor((slot + 1) * clip.length / counts[index]);
-        const delayMs = clip.slice(start, end).reduce((sum, frame) => sum + frame.delayMs, 0);
-        return { ...clip[start], delayMs };
-      }));
-    }
-
-    let lastLoopSignature = '';
-    let playbackDurations = [];
     // =========================================================================
     // DOM References
     // =========================================================================
@@ -950,6 +731,7 @@
     const disconnectBtn = document.getElementById('disconnectBtn');
     const activeModeLabel = document.getElementById('activeModeLabel');
     const plugSimBtn = document.getElementById('plugSimBtn');
+    const invertColorsBtn = document.getElementById('invertColorsBtn');
     const mouthToggleBtn = document.getElementById('mouthToggleBtn');
     const speedSlider = document.getElementById('speedSlider');
     const speedValueLabel = document.getElementById('speedValueLabel');
@@ -968,6 +750,58 @@
     const gifUploadProgressBar = document.getElementById('gifUploadProgressBar');
     const gifUploadProgressText = document.getElementById('gifUploadProgressText');
     const scanAllBleToggle = document.getElementById('scanAllBleToggle');
+    const saveCurrentGifBtn = document.getElementById('saveCurrentGifBtn');
+    const savedGifList = document.getElementById('savedGifList');
+    const savedGifEmptyText = document.getElementById('savedGifEmptyText');
+    const customLoopCountBadge = document.getElementById('customLoopCountBadge');
+    const customLoopItems = document.getElementById('customLoopItems');
+    const customLoopEmptyText = document.getElementById('customLoopEmptyText');
+    const toggleCustomLoopBtn = document.getElementById('toggleCustomLoopBtn');
+    const uploadCustomLoopBtn = document.getElementById('uploadCustomLoopBtn');
+    const clearCustomLoopBtn = document.getElementById('clearCustomLoopBtn');
+
+    function getFgColor() {
+      return invertColors ? DEFAULT_SCREEN_BG_COLOR : DEFAULT_PHOSPHOR_COLOR;
+    }
+
+    function getBgColor() {
+      return invertColors ? '#eef6ff' : DEFAULT_SCREEN_BG_COLOR;
+    }
+
+    function syncInvertVisuals() {
+      if (oledFrame) {
+        oledFrame.classList.toggle('oled-screen', !invertColors);
+        oledFrame.classList.toggle('oled-screen-inverted', invertColors);
+      }
+      if (mochiCanvas) {
+        mochiCanvas.classList.toggle('oled-glow', !invertColors);
+        mochiCanvas.classList.toggle('oled-glow-inverted', invertColors);
+      }
+      if (invertColorsBtn) {
+        invertColorsBtn.setAttribute('aria-pressed', String(invertColors));
+        if (invertColors) {
+          invertColorsBtn.textContent = 'Invert: On';
+          invertColorsBtn.className =
+            'shrink-0 rounded-lg border border-blue-400/60 bg-blue-500/25 px-2.5 py-1 text-xs font-semibold text-blue-100 transition hover:bg-blue-500/35 active:scale-[0.98]';
+        } else {
+          invertColorsBtn.textContent = 'Invert: Off';
+          invertColorsBtn.className =
+            'shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.98]';
+        }
+      }
+    }
+
+    async function toggleInvertColors() {
+      invertColors = !invertColors;
+      syncInvertVisuals();
+      if (isConnected && bleCharacteristic) {
+        await writeTextCommand(`INV:${invertColors ? 1 : 0}`);
+      }
+      showFeedback(
+        invertColors ? 'Inverted OLED preview colors.' : 'Restored standard OLED preview colors.',
+        'info'
+      );
+    }
 
     // =========================================================================
     // UI & Canvas Sizing Helpers
@@ -1115,7 +949,10 @@
       if (isConnected && bleDevice) {
         statusDot.className = 'h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]';
         statusText.textContent = 'Connected';
-        deviceInfo.innerHTML = `Connected to <span class="font-semibold text-emerald-300">${escapeHtml(bleDevice.name || NAME_PREFIX)}</span>`;
+        const syncBadge = rxCharacteristic
+          ? ' · <span class="text-emerald-400">Screen Synced</span>'
+          : ' · <span class="text-slate-400">Preview Mirror</span>';
+        deviceInfo.innerHTML = `Connected to <span class="font-semibold text-emerald-300">${escapeHtml(bleDevice.name || NAME_PREFIX)}</span>${syncBadge}`;
         connectBtn.disabled = false;
         connectBtnLabel.textContent = 'Reconnect';
         disconnectBtn.disabled = false;
@@ -1134,7 +971,15 @@
     function updateActiveButtonUI() {
       const meta = COMMAND_META[selectedCmd] || COMMAND_META['0'];
       if (activeModeLabel) {
-        activeModeLabel.textContent = isChargerPlugged ? '⚡ Charging Blush' : meta.short;
+        if (isChargerPlugged) {
+          activeModeLabel.textContent = '⚡ Charging Blush';
+        } else if (isCustomLoopPlaying && customGifLoopEntries.length > 0) {
+          activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${customGifLoopEntries.length}`;
+        } else if (isCustomGifPlaying && preparedGifFrames.length > 0) {
+          activeModeLabel.textContent = `Custom GIF (${preparedGifFrames.length}f)`;
+        } else {
+          activeModeLabel.textContent = meta.short;
+        }
       }
 
       if (plugSimBtn) {
@@ -1142,4 +987,2314 @@
         if (isChargerPlugged) {
           plugSimBtn.textContent = '⚡ Unplug';
           plugSimBtn.className =
-            'shrink-0 rounded-lg border border-emerald-400/60 bg-emerald-500/25 px-2.5 py-1 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/35 active:scale-... (56 KB left)
+            'shrink-0 rounded-lg border border-emerald-400/60 bg-emerald-500/25 px-2.5 py-1 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/35 active:scale-[0.98]';
+        } else {
+          plugSimBtn.textContent = '⚡ Plug In';
+          plugSimBtn.className =
+            'shrink-0 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20 active:scale-[0.98]';
+        }
+      }
+
+      syncInvertVisuals();
+
+      if (mouthToggleBtn) {
+        mouthToggleBtn.setAttribute('aria-pressed', String(showMouth));
+        if (showMouth) {
+          mouthToggleBtn.textContent = 'Mouth: On';
+          mouthToggleBtn.className =
+            'shrink-0 rounded-lg border border-blue-500/40 bg-blue-500/15 px-2.5 py-1 text-xs font-medium text-blue-200 transition hover:bg-blue-500/25 active:scale-[0.98]';
+        } else {
+          mouthToggleBtn.textContent = 'Mouth: Off';
+          mouthToggleBtn.className =
+            'shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:bg-oled-elevated hover:text-white active:scale-[0.98]';
+        }
+      }
+
+      document.querySelectorAll('.cmd-btn').forEach((btn) => {
+        const isMatch = !isCustomGifPlaying && !isCustomLoopPlaying && btn.id === `cmd-${selectedCmd}`;
+        if (isMatch) {
+          btn.className =
+            'cmd-btn group flex items-center justify-between rounded-xl border border-blue-500/50 bg-blue-500/15 p-3.5 text-left transition hover:bg-blue-500/25 active:scale-[0.99]';
+        } else {
+          btn.className =
+            'cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]';
+        }
+      });
+    }
+
+    async function toggleChargerSimulation() {
+      isChargerPlugged = !isChargerPlugged;
+      if (isChargerPlugged) {
+        isCustomLoopPlaying = false;
+        isCustomGifPlaying = false;
+        chargeStartedAt = performance.now();
+        previewLookX = 0;
+        previewTargetX = 0;
+        previewLookY = 0;
+        previewTargetY = 0;
+        previewBlinkStep = 0;
+        if (isConnected && bleCharacteristic) {
+          await writeCommandByte('D');
+        }
+        renderSavedGifsAndLoopUI();
+        showFeedback('Charger plugged in: transitioning from normal face to blush + squiggly mouth!', 'success');
+      } else {
+        configurePreviewForCommand(selectedCmd);
+        if (isConnected && bleCharacteristic) {
+          await writeCommandByte(selectedCmd);
+        }
+        renderSavedGifsAndLoopUI();
+        showFeedback(`Charger unplugged: returned to ${COMMAND_META[selectedCmd].short}.`, 'info');
+      }
+      updateCustomGifControls();
+      updateActiveButtonUI();
+    }
+
+    function toggleMouthPreview() {
+      showMouth = !showMouth;
+      updateActiveButtonUI();
+      showFeedback(`Mouth preview ${showMouth ? 'enabled' : 'hidden'}.`, 'info');
+    }
+
+    function handleSpeedInput(val) {
+      const parsed = parseFloat(val);
+      if (Number.isNaN(parsed)) return;
+      animSpeed = Math.min(2.5, Math.max(0.25, parsed));
+      if (speedValueLabel) {
+        speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
+      }
+    }
+
+    async function handleSpeedCommit(val) {
+      handleSpeedInput(val);
+      if (isConnected && bleCharacteristic) {
+        const sent = await writeCommandByte(`S${animSpeed.toFixed(2)}`);
+        if (sent) {
+          showFeedback(`Sent speed ${animSpeed.toFixed(2)}× to ${bleDevice.name || NAME_PREFIX}.`, 'success');
+        }
+      } else {
+        showFeedback(`Preview speed set to ${animSpeed.toFixed(2)}×.`, 'info');
+      }
+    }
+
+    // =========================================================================
+    // Web Bluetooth Handlers & Hardware State Sync
+    // =========================================================================
+    function handleHardwareNotify(event) {
+      const val = event && event.target && event.target.value;
+      if (!val || val.byteLength === 0) return;
+      const text = new TextDecoder().decode(val).trim();
+      if (!text) return;
+
+      hwLastSyncAt = performance.now();
+      const parts = text.split(':');
+      const tag = parts[0].toUpperCase();
+
+      if (tag === 'MODE' || tag === 'M' || tag === 'CMD') {
+        const nextCmd = (parts[1] || '').trim().toUpperCase();
+        if (COMMAND_META[nextCmd]) {
+          hwSyncedMode = nextCmd;
+          selectedCmd = nextCmd;
+          isChargerPlugged = nextCmd === 'D';
+          isCustomGifPlaying = false;
+          isCustomLoopPlaying = false;
+          configurePreviewForCommand(nextCmd);
+          renderSavedGifsAndLoopUI();
+          updateActiveButtonUI();
+          updateCustomGifControls();
+        }
+      } else if (tag === 'SPD' || tag === 'SPEED' || tag === 'S') {
+        const sp = parseFloat(parts[1]);
+        if (!Number.isNaN(sp)) {
+          hwSyncedSpeed = Math.min(2.5, Math.max(0.25, sp));
+          animSpeed = hwSyncedSpeed;
+          if (speedSlider) speedSlider.value = animSpeed.toFixed(2);
+          if (speedValueLabel) speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
+        }
+      } else if (tag === 'CHG' || tag === 'CHARGING') {
+        const chg = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
+        hwSyncedCharging = chg;
+        isChargerPlugged = chg;
+        if (chg) {
+          isCustomGifPlaying = false;
+          isCustomLoopPlaying = false;
+          chargeStartedAt = performance.now();
+        }
+        renderSavedGifsAndLoopUI();
+        updateActiveButtonUI();
+        updateCustomGifControls();
+      } else if (tag === 'GIF' || tag === 'GPLAY') {
+        const playing = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
+        hwSyncedGifPlaying = playing;
+        if (playing && preparedGifFrames.length > 0) {
+          isCustomGifPlaying = true;
+          isCustomLoopPlaying = false;
+          isChargerPlugged = false;
+          customPreviewFrameIdx = 0;
+          lastCustomPreviewAdvance = performance.now();
+        } else if (!playing) {
+          isCustomGifPlaying = false;
+        }
+        renderSavedGifsAndLoopUI();
+        updateActiveButtonUI();
+        updateCustomGifControls();
+      } else if (tag === 'INV' || tag === 'INVERT') {
+        const inv = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
+        hwSyncedInvert = inv;
+        invertColors = inv;
+        syncInvertVisuals();
+      } else if (tag === 'BAT' || tag === 'B') {
+        const bat = parseInt(parts[1], 10);
+        if (!Number.isNaN(bat)) {
+          batteryLevel = Math.max(0, Math.min(100, bat));
+          updateBatteryUI();
+        }
+      } else if (tag === 'STATE') {
+        // Format STATE:<cmd>:<speed>:<charging>:<gifPlaying>[:<invert>]
+        if (parts[1] && COMMAND_META[parts[1].toUpperCase()]) {
+          const m = parts[1].toUpperCase();
+          hwSyncedMode = m;
+          selectedCmd = m;
+          configurePreviewForCommand(m);
+        }
+        if (parts[2] !== undefined) {
+          const sp = parseFloat(parts[2]);
+          if (!Number.isNaN(sp)) {
+            hwSyncedSpeed = Math.min(2.5, Math.max(0.25, sp));
+            animSpeed = hwSyncedSpeed;
+            if (speedSlider) speedSlider.value = animSpeed.toFixed(2);
+            if (speedValueLabel) speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
+          }
+        }
+        if (parts[3] !== undefined) {
+          const chg = parts[3] === '1' || parts[3].toLowerCase() === 'true';
+          hwSyncedCharging = chg;
+          isChargerPlugged = chg;
+        }
+        if (parts[4] !== undefined) {
+          const gp = parts[4] === '1' || parts[4].toLowerCase() === 'true';
+          hwSyncedGifPlaying = gp;
+          if (gp && preparedGifFrames.length > 0) {
+            isCustomGifPlaying = true;
+            isCustomLoopPlaying = false;
+          } else if (!gp) {
+            isCustomGifPlaying = false;
+          }
+        }
+        if (parts[5] !== undefined) {
+          const inv = parts[5] === '1' || parts[5].toLowerCase() === 'true';
+          hwSyncedInvert = inv;
+          invertColors = inv;
+          syncInvertVisuals();
+        }
+        renderSavedGifsAndLoopUI();
+        updateActiveButtonUI();
+        updateCustomGifControls();
+      }
+    }
+
+    async function setupHardwareStateSync(service) {
+      if (rxCharacteristic) {
+        try {
+          rxCharacteristic.removeEventListener('characteristicvaluechanged', handleHardwareNotify);
+        } catch (_e) {}
+        rxCharacteristic = null;
+      }
+      hwSyncedMode = null;
+      hwSyncedSpeed = null;
+      hwSyncedCharging = null;
+      hwSyncedGifPlaying = null;
+      hwSyncedInvert = null;
+
+      try {
+        const rxChar = await service.getCharacteristic(RX_CHARACTERISTIC_UUID);
+        rxCharacteristic = rxChar;
+        if (rxChar.properties && rxChar.properties.notify) {
+          rxChar.addEventListener('characteristicvaluechanged', handleHardwareNotify);
+          await rxChar.startNotifications();
+        }
+        if (rxChar.properties && rxChar.properties.read) {
+          const initial = await rxChar.readValue();
+          if (initial && initial.byteLength > 0) {
+            handleHardwareNotify({ target: { value: initial } });
+          }
+        }
+        await writeTextCommand('SYNC?');
+      } catch (_err) {
+        // Optional RX characteristic if firmware only exposes TX write characteristic
+      }
+    }
+
+    function onDeviceDisconnected() {
+      isConnected = false;
+      isConnecting = false;
+      bleCharacteristic = null;
+      if (rxCharacteristic) {
+        try {
+          rxCharacteristic.removeEventListener('characteristicvaluechanged', handleHardwareNotify);
+        } catch (_e) {}
+        rxCharacteristic = null;
+      }
+      if (batteryCharacteristic) {
+        batteryCharacteristic.removeEventListener('characteristicvaluechanged', handleBatteryNotification);
+        batteryCharacteristic = null;
+      }
+      batteryLevel = null;
+      hwSyncedMode = null;
+      hwSyncedSpeed = null;
+      hwSyncedCharging = null;
+      hwSyncedGifPlaying = null;
+      hwSyncedInvert = null;
+      updateConnectionUI();
+      showFeedback('Keychain disconnected. Tap Connect Keychain to reconnect.', 'info');
+    }
+
+    async function handleConnectClick() {
+      showFeedback('');
+
+      if (!navigator.bluetooth) {
+        showFeedback(
+          'Web Bluetooth is not supported in this browser. Use Chrome or Edge on Android/Desktop over HTTPS or localhost (not file://).',
+          'error'
+        );
+        return;
+      }
+
+      if (typeof navigator.bluetooth.getAvailability === 'function') {
+        try {
+          const btAvailable = await navigator.bluetooth.getAvailability();
+          if (!btAvailable) {
+            showFeedback(
+              'Computer/phone Bluetooth adapter reports unavailable or turned off. Enable Bluetooth in system settings and try again.',
+              'error'
+            );
+            return;
+          }
+        } catch (_availErr) {
+          // Proceed with requestDevice if getAvailability is restricted
+        }
+      }
+
+      try {
+        isConnecting = true;
+        updateConnectionUI();
+
+        if (bleDevice) {
+          bleDevice.removeEventListener('gattserverdisconnected', onDeviceDisconnected);
+        }
+
+        const allowAllDevices = Boolean(scanAllBleToggle && scanAllBleToggle.checked);
+        const requestOptions = allowAllDevices
+          ? {
+              acceptAllDevices: true,
+              optionalServices: [SERVICE_UUID, BATTERY_SERVICE_UUID],
+            }
+          : {
+              filters: [
+                { namePrefix: NAME_PREFIX },
+              ],
+              optionalServices: [SERVICE_UUID, BATTERY_SERVICE_UUID],
+            };
+
+        const device = await navigator.bluetooth.requestDevice(requestOptions);
+
+        bleDevice = device;
+        bleDevice.addEventListener('gattserverdisconnected', onDeviceDisconnected);
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        bleCharacteristic = await service.getCharacteristic(CHARACTERISTIC_UUID);
+
+        isConnected = true;
+        isConnecting = false;
+        updateConnectionUI();
+        await setupHardwareStateSync(service);
+        await setupBatteryMonitor(server);
+        showFeedback(`Connected to ${bleDevice.name || NAME_PREFIX}. Preview synced with keychain.`, 'success');
+
+        if (hwSyncedMode === null && !isCustomGifPlaying && !isCustomLoopPlaying) {
+          await writeCommandByte(selectedCmd);
+        }
+      } catch (err) {
+        isConnected = false;
+        isConnecting = false;
+        bleCharacteristic = null;
+        updateConnectionUI();
+
+        const errMsg = err && err.message ? err.message : 'Unknown error';
+        if (err && err.name === 'NotFoundError') {
+          showFeedback(
+            `No "${NAME_PREFIX}" device picked or found. Check that ESP32-C3 is flashed & powered, or toggle "Show all nearby BLE devices" above.`,
+            'info'
+          );
+        } else if (err && err.name === 'SecurityError') {
+          showFeedback(
+            'Bluetooth access blocked. Open via http://localhost or https:// (not file://) and allow Bluetooth permission in Chrome/Edge.',
+            'error'
+          );
+        } else if (err && err.name === 'NotSupportedError') {
+          showFeedback(
+            `GATT service not found on device (${errMsg}). Make sure the latest mochi_keychain.ino sketch is uploaded to the ESP32-C3.`,
+            'error'
+          );
+        } else {
+          showFeedback(`Connection failed: ${errMsg}`, 'error');
+        }
+      }
+    }
+
+    async function handleDisconnectClick() {
+      try {
+        if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+          bleDevice.gatt.disconnect();
+        }
+      } catch (err) {
+        showFeedback(`Disconnect error: ${err.message}`, 'error');
+      } finally {
+        isConnected = false;
+        isConnecting = false;
+        bleCharacteristic = null;
+        if (batteryCharacteristic) {
+          batteryCharacteristic.removeEventListener('characteristicvaluechanged', handleBatteryNotification);
+          batteryCharacteristic = null;
+        }
+        batteryLevel = null;
+        updateConnectionUI();
+        showFeedback('Disconnected from keychain.', 'info');
+      }
+    }
+
+    async function writeCommandByte(cmd) {
+      if (!isConnected || !bleCharacteristic) {
+        return false;
+      }
+
+      try {
+        const encoder = new TextEncoder();
+        const payload = encoder.encode(String(cmd));
+        if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
+          await bleCharacteristic.writeValueWithResponse(payload);
+        } else {
+          await bleCharacteristic.writeValue(payload);
+        }
+        return true;
+      } catch (err) {
+        showFeedback(`Failed to send "${cmd}": ${err.message}`, 'error');
+        return false;
+      }
+    }
+
+    async function selectCommand(cmd) {
+      if (!COMMAND_META[cmd]) return;
+      isChargerPlugged = false;
+      isCustomLoopPlaying = false;
+      isCustomGifPlaying = false;
+      loopSlotFrames = [];
+      selectedCmd = cmd;
+      renderSavedGifsAndLoopUI();
+      updateActiveButtonUI();
+      updateCustomGifControls();
+      configurePreviewForCommand(cmd);
+
+      if (isConnected && bleCharacteristic) {
+        await writeTextCommand('GPLAY:0');
+        const sent = await writeCommandByte(cmd);
+        if (sent) {
+          showFeedback(`Sent "${cmd}" (${COMMAND_META[cmd].short}) to ${bleDevice.name || NAME_PREFIX}.`, 'success');
+        }
+      } else {
+        showFeedback(
+          `Previewing "${COMMAND_META[cmd].short}". Connect via Bluetooth to send command "${cmd}" to hardware.`,
+          'info'
+        );
+      }
+    }
+
+    // =========================================================================
+    // Persistent Storage (IndexedDB for GIFs + localStorage for Loop)
+    // =========================================================================
+    function openGifDatabase() {
+      if (gifDbPromise) return gifDbPromise;
+      gifDbPromise = new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('IndexedDB is unavailable in this browser.'));
+          return;
+        }
+        const req = indexedDB.open(GIF_DB_NAME, GIF_DB_VERSION);
+        req.onupgradeneeded = (event) => {
+          const db = event.target.result;
+          if (!db.objectStoreNames.contains(GIF_STORE_NAME)) {
+            db.createObjectStore(GIF_STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('Failed to open GIF storage.'));
+      });
+      return gifDbPromise;
+    }
+
+    async function dbGetAllSavedGifs() {
+      const db = await openGifDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(GIF_STORE_NAME, 'readonly');
+        const store = tx.objectStore(GIF_STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          resolve(rows);
+        };
+        req.onerror = () => reject(req.error || new Error('Failed to read saved GIFs.'));
+      });
+    }
+
+    async function dbPutSavedGif(record) {
+      const db = await openGifDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(GIF_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(GIF_STORE_NAME);
+        const req = store.put(record);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error || new Error('Failed to save GIF.'));
+      });
+    }
+
+    async function dbDeleteSavedGif(id) {
+      const db = await openGifDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(GIF_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(GIF_STORE_NAME);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error || new Error('Failed to delete GIF.'));
+      });
+    }
+
+    function sanitizeLoopDuration(val) {
+      const num = parseFloat(val);
+      if (Number.isNaN(num)) return 3.0;
+      return Math.min(30, Math.max(0.5, Math.round(num * 2) / 2));
+    }
+
+    function persistCustomLoopEntries() {
+      try {
+        localStorage.setItem(CUSTOM_LOOP_STORAGE_KEY, JSON.stringify(customGifLoopEntries));
+      } catch (_err) {
+        // Ignore storage quota errors
+      }
+    }
+
+    function loadPersistedCustomLoopEntries() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_LOOP_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+          .map((item) => {
+            if (typeof item === 'string') {
+              return { id: item, durationSec: 3.0 };
+            }
+            if (item && typeof item.id === 'string') {
+              return { id: item.id, durationSec: sanitizeLoopDuration(item.durationSec) };
+            }
+            return null;
+          })
+          .filter(Boolean);
+      } catch (_err) {
+        return [];
+      }
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read file data.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = dataUrl.split(',');
+      if (parts.length < 2) throw new Error('Invalid image data URL.');
+      const mimeMatch = parts[0].match(/data:([^;]+);base64/);
+      const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+      const binaryStr = atob(parts[1]);
+      const len = binaryStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mime });
+    }
+
+    // =========================================================================
+    // Custom GIF / Image -> 128x64 Monochrome Frame Converter & BLE Streamer
+    // =========================================================================
+    function updateCustomGifControls() {
+      const hasFrames = preparedGifFrames.length > 0;
+      const hasLoopItems = customGifLoopEntries.length > 0;
+
+      if (customGifBadge) {
+        customGifBadge.textContent = hasFrames
+          ? `${preparedGifFrames.length} frame${preparedGifFrames.length === 1 ? '' : 's'}`
+          : '0 frames';
+      }
+      if (uploadGifBtn) {
+        uploadGifBtn.disabled = !hasFrames || isUploadingGif;
+      }
+      if (toggleCustomGifBtn) {
+        toggleCustomGifBtn.disabled = !hasFrames || isUploadingGif;
+        toggleCustomGifBtn.textContent = isCustomGifPlaying ? 'Back to Faces' : 'Play GIF';
+      }
+      if (clearCustomGifBtn) {
+        clearCustomGifBtn.disabled = !hasFrames || isUploadingGif;
+      }
+      if (saveCurrentGifBtn) {
+        saveCurrentGifBtn.disabled = !selectedGifDataUrl || !hasFrames || isUploadingGif;
+      }
+      if (customLoopCountBadge) {
+        customLoopCountBadge.textContent = `${customGifLoopEntries.length} in loop`;
+      }
+      if (toggleCustomLoopBtn) {
+        toggleCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
+        toggleCustomLoopBtn.textContent = isCustomLoopPlaying ? 'Stop Loop' : 'Play Loop';
+      }
+      if (uploadCustomLoopBtn) {
+        uploadCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
+      }
+      if (clearCustomLoopBtn) {
+        clearCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
+      }
+
+      if (activeModeLabel) {
+        if (isChargerPlugged) {
+          activeModeLabel.textContent = '⚡ Charging Blush';
+        } else if (isCustomLoopPlaying && hasLoopItems) {
+          activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${customGifLoopEntries.length}`;
+        } else if (isCustomGifPlaying && hasFrames) {
+          activeModeLabel.textContent = `Custom GIF (${preparedGifFrames.length}f)`;
+        } else {
+          const meta = COMMAND_META[selectedCmd] || COMMAND_META['0'];
+          activeModeLabel.textContent = meta.short;
+        }
+      }
+    }
+
+    function rasterizeImageDataToMonochromeFrame(imageData, threshold) {
+      const off = document.createElement('canvas');
+      off.width = OLED_WIDTH;
+      off.height = OLED_HEIGHT;
+      const octx = off.getContext('2d');
+
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = imageData.width;
+      srcCanvas.height = imageData.height;
+      srcCanvas.getContext('2d').putImageData(imageData, 0, 0);
+
+      octx.fillStyle = '#000000';
+      octx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+
+      const scale = Math.min(OLED_WIDTH / imageData.width, OLED_HEIGHT / imageData.height);
+      const drawW = Math.max(1, Math.round(imageData.width * scale));
+      const drawH = Math.max(1, Math.round(imageData.height * scale));
+      const drawX = Math.floor((OLED_WIDTH - drawW) / 2);
+      const drawY = Math.floor((OLED_HEIGHT - drawH) / 2);
+
+      octx.drawImage(srcCanvas, drawX, drawY, drawW, drawH);
+
+      const frameData = octx.getImageData(0, 0, OLED_WIDTH, OLED_HEIGHT).data;
+      const bitmap = new Uint8Array((OLED_WIDTH * OLED_HEIGHT) / 8);
+
+      const previewOff = document.createElement('canvas');
+      previewOff.width = OLED_WIDTH;
+      previewOff.height = OLED_HEIGHT;
+      const pctx = previewOff.getContext('2d');
+      pctx.fillStyle = DEFAULT_SCREEN_BG_COLOR;
+      pctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+      pctx.fillStyle = DEFAULT_PHOSPHOR_COLOR;
+
+      for (let y = 0; y < OLED_HEIGHT; y++) {
+        for (let x = 0; x < OLED_WIDTH; x++) {
+          const idx = (y * OLED_WIDTH + x) * 4;
+          const alpha = frameData[idx + 3];
+          const lum = 0.299 * frameData[idx] + 0.587 * frameData[idx + 1] + 0.114 * frameData[idx + 2];
+          const pixelOn = alpha > 90 && lum >= threshold;
+
+          if (pixelOn) {
+            const byteIndex = y * 16 + (x >> 3);
+            const bitMask = 0x80 >> (x & 7);
+            bitmap[byteIndex] |= bitMask;
+            pctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+
+      return { bitmap, canvas: previewOff };
+    }
+
+    async function extractFramesFromSource(source, mimeType, threshold) {
+      const frames = [];
+      const isBlob = typeof Blob !== 'undefined' && source instanceof Blob;
+      const effectiveType = isBlob ? (source.type || mimeType || 'image/gif') : (mimeType || 'image/gif');
+
+      if (typeof window.ImageDecoder !== 'undefined' && effectiveType === 'image/gif') {
+        try {
+          const arrayBuffer = isBlob ? await source.arrayBuffer() : await dataUrlToBlob(source).arrayBuffer();
+          const decoder = new window.ImageDecoder({
+            data: arrayBuffer,
+            type: effectiveType,
+          });
+          await decoder.tracks.ready;
+          const track = decoder.tracks.selectedTrack;
+          const totalFrames = Math.min(MAX_UPLOAD_FRAMES, Math.max(1, track ? track.frameCount : 1));
+
+          for (let i = 0; i < totalFrames; i++) {
+            const decoded = await decoder.decode({ frameIndex: i });
+            const vf = decoded.image;
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = vf.displayWidth || OLED_WIDTH;
+            tempCanvas.height = vf.displayHeight || OLED_HEIGHT;
+            const tctx = tempCanvas.getContext('2d');
+            tctx.drawImage(vf, 0, 0, tempCanvas.width, tempCanvas.height);
+            const imgData = tctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+
+            const durMicros = vf.duration || 120000;
+            const delayMs = Math.max(30, Math.min(1000, Math.round(durMicros / 1000)));
+            vf.close();
+
+            const mono = rasterizeImageDataToMonochromeFrame(imgData, threshold);
+            frames.push({
+              bitmap: mono.bitmap,
+              canvas: mono.canvas,
+              delayMs,
+            });
+          }
+
+          decoder.close();
+          if (frames.length > 0) return frames;
+        } catch (_err) {
+          // Fall back to standard image loading below
+        }
+      }
+
+      const objectUrl = isBlob ? URL.createObjectURL(source) : String(source);
+      try {
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = img.naturalWidth || OLED_WIDTH;
+            tempCanvas.height = img.naturalHeight || OLED_HEIGHT;
+            const tctx = tempCanvas.getContext('2d');
+            tctx.drawImage(img, 0, 0);
+            const imgData = tctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+            const mono = rasterizeImageDataToMonochromeFrame(imgData, threshold);
+            frames.push({
+              bitmap: mono.bitmap,
+              canvas: mono.canvas,
+              delayMs: 140,
+            });
+            resolve();
+          };
+          img.onerror = () => reject(new Error('Could not decode selected image file.'));
+          img.src = objectUrl;
+        });
+      } finally {
+        if (isBlob) {
+          URL.revokeObjectURL(objectUrl);
+        }
+      }
+
+      return frames;
+    }
+
+    function renderSavedGifsAndLoopUI() {
+      if (savedGifList) {
+        savedGifList.innerHTML = '';
+        if (savedGifRecords.length === 0) {
+          const p = document.createElement('p');
+          p.id = 'savedGifEmptyText';
+          p.className = 'text-[11px] text-slate-400';
+          p.textContent = 'No saved GIFs yet. Choose a file and tap Save GIF.';
+          savedGifList.appendChild(p);
+        } else {
+          savedGifRecords.forEach((rec) => {
+            const row = document.createElement('div');
+            row.className =
+              'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card/80 p-2';
+
+            const topLine = document.createElement('div');
+            topLine.className = 'flex items-center justify-between gap-2';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'truncate font-medium text-slate-200';
+            nameSpan.textContent = rec.name || 'Untitled GIF';
+
+            const btnGroup = document.createElement('div');
+            btnGroup.className = 'flex shrink-0 items-center gap-1';
+
+            const loadBtn = document.createElement('button');
+            loadBtn.type = 'button';
+            loadBtn.className =
+              'rounded border border-blue-500/30 bg-blue-500/15 px-2 py-0.5 text-[11px] font-medium text-blue-200 transition hover:bg-blue-500/25';
+            loadBtn.textContent = 'Load';
+            loadBtn.onclick = () => loadSavedGifById(rec.id);
+
+            const addLoopBtn = document.createElement('button');
+            addLoopBtn.type = 'button';
+            addLoopBtn.className =
+              'rounded border border-oled-border bg-oled-elevated px-2 py-0.5 text-[11px] font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800';
+            addLoopBtn.textContent = '+ Loop';
+            addLoopBtn.onclick = () => addSavedGifToLoop(rec.id);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className =
+              'rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/20';
+            delBtn.textContent = 'Delete';
+            delBtn.onclick = () => deleteSavedGifById(rec.id);
+
+            btnGroup.appendChild(loadBtn);
+            btnGroup.appendChild(addLoopBtn);
+            btnGroup.appendChild(delBtn);
+
+            topLine.appendChild(nameSpan);
+            topLine.appendChild(btnGroup);
+
+            const threshLine = document.createElement('div');
+            threshLine.className = 'flex items-center justify-between gap-2 text-[11px] text-slate-400';
+
+            const threshLabel = document.createElement('span');
+            const recThresh = typeof rec.threshold === 'number' ? rec.threshold : 135;
+            threshLabel.innerHTML = `Threshold: <span class="font-mono text-blue-300">${recThresh}</span>`;
+
+            const threshInput = document.createElement('input');
+            threshInput.type = 'range';
+            threshInput.min = '40';
+            threshInput.max = '220';
+            threshInput.step = '5';
+            threshInput.value = String(recThresh);
+            threshInput.className = 'h-1.5 w-24 cursor-pointer accent-blue-400';
+            threshInput.oninput = (ev) => {
+              const nextVal = parseInt(ev.target.value, 10) || 135;
+              threshLabel.innerHTML = `Threshold: <span class="font-mono text-blue-300">${nextVal}</span>`;
+            };
+            threshInput.onchange = (ev) => {
+              const nextVal = parseInt(ev.target.value, 10) || 135;
+              updateSavedGifThreshold(rec.id, nextVal);
+            };
+
+            threshLine.appendChild(threshLabel);
+            threshLine.appendChild(threshInput);
+
+            row.appendChild(topLine);
+            row.appendChild(threshLine);
+            savedGifList.appendChild(row);
+          });
+        }
+      }
+
+      if (customLoopItems) {
+        customLoopItems.innerHTML = '';
+        customLoopItems.className = 'space-y-1.5';
+        if (customGifLoopEntries.length === 0) {
+          const span = document.createElement('span');
+          span.id = 'customLoopEmptyText';
+          span.className = 'text-[11px] text-slate-400';
+          span.textContent = 'Add saved GIFs below and use each slider to pick how long it plays one after another.';
+          customLoopItems.appendChild(span);
+        } else {
+          const byId = new Map(savedGifRecords.map((r) => [r.id, r]));
+          customGifLoopEntries.forEach((entry, idx) => {
+            const rec = byId.get(entry.id);
+            if (!rec) return;
+
+            const isCurrentSlot = isCustomLoopPlaying && loopSlotIdx === idx;
+            const currentDur = sanitizeLoopDuration(entry.durationSec);
+
+            const card = document.createElement('div');
+            card.dataset.loopSlotCard = String(idx);
+            card.className = isCurrentSlot
+              ? 'flex flex-col gap-1.5 rounded-lg border border-blue-400/70 bg-blue-500/15 px-2.5 py-2 text-[11px] text-slate-100 shadow-sm shadow-blue-500/10'
+              : 'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card px-2.5 py-2 text-[11px] text-slate-200';
+
+            const topRow = document.createElement('div');
+            topRow.className = 'flex items-center justify-between gap-2';
+
+            const leftGroup = document.createElement('div');
+            leftGroup.className = 'flex min-w-0 items-center gap-1.5';
+
+            const activeBadge = document.createElement('span');
+            activeBadge.dataset.loopPlayingBadge = String(idx);
+            activeBadge.className = isCurrentSlot
+              ? 'inline-block rounded bg-blue-400/25 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-blue-200'
+              : 'hidden';
+            activeBadge.textContent = 'NOW';
+
+            const label = document.createElement('span');
+            label.className = 'truncate font-medium';
+            label.textContent = `${idx + 1}. ${rec.name || 'GIF'}`;
+
+            leftGroup.appendChild(activeBadge);
+            leftGroup.appendChild(label);
+
+            const rightGroup = document.createElement('div');
+            rightGroup.className = 'flex shrink-0 items-center gap-2';
+
+            const durReadout = document.createElement('span');
+            durReadout.className = 'w-10 text-right font-mono text-[11px] font-semibold text-blue-300';
+            durReadout.textContent = `${currentDur.toFixed(1)}s`;
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'rounded px-1.5 py-0.5 text-rose-300 hover:bg-rose-500/20 hover:text-rose-100';
+            removeBtn.setAttribute('aria-label', `Remove ${rec.name || 'GIF'} from loop`);
+            removeBtn.textContent = '×';
+            removeBtn.onclick = () => removeLoopSlotAt(idx);
+
+            rightGroup.appendChild(durReadout);
+            rightGroup.appendChild(removeBtn);
+
+            topRow.appendChild(leftGroup);
+            topRow.appendChild(rightGroup);
+
+            const sliderRow = document.createElement('div');
+            sliderRow.className = 'flex items-center gap-2';
+
+            const minHint = document.createElement('span');
+            minHint.className = 'font-mono text-[10px] text-slate-500';
+            minHint.textContent = '0.5s';
+
+            const durSlider = document.createElement('input');
+            durSlider.type = 'range';
+            durSlider.min = '0.5';
+            durSlider.max = '30.0';
+            durSlider.step = '0.5';
+            durSlider.value = String(currentDur.toFixed(1));
+            durSlider.title = 'Drag to choose how many seconds this GIF plays before the next one';
+            durSlider.setAttribute('aria-label', `Play duration slider in seconds for ${rec.name || 'GIF'}`);
+            durSlider.className = 'h-1.5 flex-1 cursor-pointer accent-blue-400';
+            durSlider.oninput = (ev) => {
+              const liveDur = sanitizeLoopDuration(ev.target.value);
+              durReadout.textContent = `${liveDur.toFixed(1)}s`;
+              customGifLoopEntries[idx].durationSec = liveDur;
+            };
+            durSlider.onchange = (ev) => {
+              const nextDur = sanitizeLoopDuration(ev.target.value);
+              durReadout.textContent = `${nextDur.toFixed(1)}s`;
+              updateLoopSlotDuration(idx, nextDur);
+            };
+
+            const maxHint = document.createElement('span');
+            maxHint.className = 'font-mono text-[10px] text-slate-500';
+            maxHint.textContent = '30s';
+
+            sliderRow.appendChild(minHint);
+            sliderRow.appendChild(durSlider);
+            sliderRow.appendChild(maxHint);
+
+            card.appendChild(topRow);
+            card.appendChild(sliderRow);
+            customLoopItems.appendChild(card);
+          });
+        }
+      }
+
+      updateCustomGifControls();
+    }
+
+    function highlightActiveLoopSlotUI() {
+      if (!customLoopItems) return;
+      customLoopItems.querySelectorAll('[data-loop-slot-card]').forEach((card) => {
+        const slotIndex = parseInt(card.getAttribute('data-loop-slot-card'), 10);
+        const isCurrent = isCustomLoopPlaying && slotIndex === loopSlotIdx;
+        card.className = isCurrent
+          ? 'flex flex-col gap-1.5 rounded-lg border border-blue-400/70 bg-blue-500/15 px-2.5 py-2 text-[11px] text-slate-100 shadow-sm shadow-blue-500/10'
+          : 'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card px-2.5 py-2 text-[11px] text-slate-200';
+      });
+      customLoopItems.querySelectorAll('[data-loop-playing-badge]').forEach((badge) => {
+        const slotIndex = parseInt(badge.getAttribute('data-loop-playing-badge'), 10);
+        const isCurrent = isCustomLoopPlaying && slotIndex === loopSlotIdx;
+        badge.className = isCurrent
+          ? 'inline-block rounded bg-blue-400/25 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-blue-200'
+          : 'hidden';
+      });
+    }
+
+    async function initPersistentGifLibrary() {
+      try {
+        savedGifRecords = await dbGetAllSavedGifs();
+        const validIds = new Set(savedGifRecords.map((r) => r.id));
+        const loadedEntries = loadPersistedCustomLoopEntries();
+        customGifLoopEntries = loadedEntries.filter((e) => validIds.has(e.id));
+        if (customGifLoopEntries.length !== loadedEntries.length) {
+          persistCustomLoopEntries();
+        }
+        renderSavedGifsAndLoopUI();
+      } catch (_err) {
+        savedGifRecords = [];
+        customGifLoopEntries = [];
+        renderSavedGifsAndLoopUI();
+      }
+    }
+
+    async function saveCurrentGifToLibrary() {
+      if (!selectedGifDataUrl || preparedGifFrames.length === 0) return;
+
+      try {
+        const id = `gif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const name = (selectedGifFile && selectedGifFile.name) ? selectedGifFile.name : 'Saved GIF';
+        const record = {
+          id,
+          name,
+          mimeType: selectedGifType || 'image/gif',
+          dataUrl: selectedGifDataUrl,
+          threshold: gifThreshold,
+          createdAt: Date.now(),
+        };
+        await dbPutSavedGif(record);
+        savedGifRecords.push(record);
+        renderSavedGifsAndLoopUI();
+        showFeedback(`Saved "${name}" with brightness threshold ${gifThreshold}.`, 'success');
+      } catch (err) {
+        showFeedback(`Could not save GIF: ${err.message}`, 'error');
+      }
+    }
+
+    async function updateSavedGifThreshold(id, nextThreshold) {
+      const idx = savedGifRecords.findIndex((r) => r.id === id);
+      if (idx === -1) return;
+
+      const clamped = Math.min(220, Math.max(40, parseInt(nextThreshold, 10) || 135));
+      savedGifRecords[idx].threshold = clamped;
+
+      try {
+        await dbPutSavedGif(savedGifRecords[idx]);
+        if (selectedGifDataUrl === savedGifRecords[idx].dataUrl) {
+          gifThreshold = clamped;
+          if (thresholdSlider) thresholdSlider.value = String(clamped);
+          if (thresholdLabel) thresholdLabel.textContent = String(clamped);
+          preparedGifFrames = await extractFramesFromSource(
+            savedGifRecords[idx].dataUrl,
+            savedGifRecords[idx].mimeType,
+            clamped
+          );
+          customPreviewFrameIdx = 0;
+          updateCustomGifControls();
+        }
+        if (isCustomLoopPlaying && customGifLoopEntries[loopSlotIdx]?.id === id) {
+          await loadLoopSlotFrames(loopSlotIdx);
+        }
+        showFeedback(`Saved threshold ${clamped} for "${savedGifRecords[idx].name}".`, 'info');
+      } catch (err) {
+        showFeedback(`Failed to save threshold: ${err.message}`, 'error');
+      }
+    }
+
+    async function sendGifFramesToMochi(frames, statusLabel) {
+      if (!Array.isArray(frames) || frames.length === 0) return false;
+
+      if (!isConnected || !bleCharacteristic) {
+        return false;
+      }
+
+      try {
+        isUploadingGif = true;
+        updateCustomGifControls();
+        if (gifUploadProgressWrap) gifUploadProgressWrap.classList.remove('hidden');
+
+        const defaultDelay = frames[0].delayMs || 120;
+        await writeTextCommand(`GSTART:${frames.length}:${defaultDelay}`);
+        await new Promise((r) => setTimeout(r, 12));
+
+        const totalFrames = frames.length;
+        for (let f = 0; f < totalFrames; f++) {
+          const frameObj = frames[f];
+          const bytes = frameObj.bitmap;
+          await writeTextCommand(`GFRM:${f}:${frameObj.delayMs}:${bytes.length}`);
+          await new Promise((r) => setTimeout(r, 8));
+
+          for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_BYTES) {
+            const chunk = bytes.slice(offset, Math.min(bytes.length, offset + BLE_CHUNK_BYTES));
+            await writeBinaryChunk(chunk);
+            await new Promise((r) => setTimeout(r, 4));
+
+            const overallProgress = Math.round(
+              (((f + offset / bytes.length) / totalFrames) * 100)
+            );
+            if (gifUploadProgressBar) gifUploadProgressBar.style.width = `${overallProgress}%`;
+            if (gifUploadProgressText) {
+              gifUploadProgressText.textContent = `Sending ${statusLabel} (${f + 1}/${totalFrames}, ${overallProgress}%)...`;
+            }
+          }
+        }
+
+        await writeTextCommand('GEND');
+        await new Promise((r) => setTimeout(r, 8));
+        await writeTextCommand('GPLAY:1');
+
+        if (gifUploadProgressBar) gifUploadProgressBar.style.width = '100%';
+        if (gifUploadProgressText) {
+          gifUploadProgressText.textContent = `Sent ${totalFrames} frame(s) (${statusLabel}) to Mochi!`;
+        }
+
+        showFeedback(
+          `Sent "${statusLabel}" (${totalFrames} frame(s)) to ${bleDevice.name || NAME_PREFIX}!`,
+          'success'
+        );
+        return true;
+      } catch (err) {
+        showFeedback(`Failed to send "${statusLabel}" to keychain: ${err.message}`, 'error');
+        return false;
+      } finally {
+        isUploadingGif = false;
+        updateCustomGifControls();
+        updateActiveButtonUI();
+      }
+    }
+
+    async function loadSavedGifById(id) {
+      const rec = savedGifRecords.find((r) => r.id === id);
+      if (!rec) return;
+
+      try {
+        gifThreshold = typeof rec.threshold === 'number' ? rec.threshold : 135;
+        if (thresholdSlider) thresholdSlider.value = String(gifThreshold);
+        if (thresholdLabel) thresholdLabel.textContent = String(gifThreshold);
+
+        selectedGifFile = { name: rec.name };
+        selectedGifDataUrl = rec.dataUrl;
+        selectedGifType = rec.mimeType || 'image/gif';
+        if (gifFileName) gifFileName.textContent = rec.name;
+
+        preparedGifFrames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, gifThreshold);
+        isChargerPlugged = false;
+        isCustomLoopPlaying = false;
+        loopSlotFrames = [];
+        isCustomGifPlaying = preparedGifFrames.length > 0;
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        renderSavedGifsAndLoopUI();
+        updateCustomGifControls();
+        updateActiveButtonUI();
+
+        if (preparedGifFrames.length > 0) {
+          if (isConnected && bleCharacteristic) {
+            await sendGifFramesToMochi(preparedGifFrames, rec.name);
+          } else {
+            showFeedback(
+              `Loaded "${rec.name}" (${preparedGifFrames.length} frame(s), threshold ${gifThreshold}) in preview. Connect Keychain to send to hardware.`,
+              'info'
+            );
+          }
+        }
+      } catch (err) {
+        showFeedback(`Failed to load saved GIF: ${err.message}`, 'error');
+      }
+    }
+
+    async function deleteSavedGifById(id) {
+      const rec = savedGifRecords.find((r) => r.id === id);
+      if (!rec) return;
+
+      try {
+        await dbDeleteSavedGif(id);
+        savedGifRecords = savedGifRecords.filter((r) => r.id !== id);
+        customGifLoopEntries = customGifLoopEntries.filter((entry) => entry.id !== id);
+        persistCustomLoopEntries();
+
+        if (customGifLoopEntries.length === 0) {
+          isCustomLoopPlaying = false;
+          loopSlotIdx = 0;
+          loopSlotFrames = [];
+        } else {
+          loopSlotIdx = loopSlotIdx % customGifLoopEntries.length;
+          if (isCustomLoopPlaying) {
+            await loadLoopSlotFrames(loopSlotIdx);
+          }
+        }
+        if (selectedGifDataUrl === rec.dataUrl) {
+          selectedGifFile = null;
+          selectedGifDataUrl = null;
+          preparedGifFrames = [];
+          isCustomGifPlaying = false;
+          if (gifFileName) gifFileName.textContent = 'Choose .gif, .png, or .jpg...';
+        }
+
+        renderSavedGifsAndLoopUI();
+        updateActiveButtonUI();
+        showFeedback(`Deleted "${rec.name}" from saved GIFs.`, 'info');
+      } catch (err) {
+        showFeedback(`Failed to delete GIF: ${err.message}`, 'error');
+      }
+    }
+
+    function addSavedGifToLoop(id) {
+      const rec = savedGifRecords.find((r) => r.id === id);
+      if (!rec) return;
+      customGifLoopEntries.push({ id, durationSec: 3.0 });
+      persistCustomLoopEntries();
+      renderSavedGifsAndLoopUI();
+      showFeedback(`Added "${rec.name}" (3.0s) to sequential loop (${customGifLoopEntries.length} in loop).`, 'info');
+    }
+
+    function updateLoopSlotDuration(index, nextDurationSec) {
+      if (index < 0 || index >= customGifLoopEntries.length) return;
+      const clamped = sanitizeLoopDuration(nextDurationSec);
+      customGifLoopEntries[index].durationSec = clamped;
+      persistCustomLoopEntries();
+      const rec = savedGifRecords.find((r) => r.id === customGifLoopEntries[index].id);
+      const label = rec ? rec.name : `GIF #${index + 1}`;
+      showFeedback(`Set "${label}" play time to ${clamped.toFixed(1)}s before next GIF.`, 'info');
+    }
+
+    function removeLoopSlotAt(index) {
+      if (index < 0 || index >= customGifLoopEntries.length) return;
+      customGifLoopEntries.splice(index, 1);
+      persistCustomLoopEntries();
+      if (customGifLoopEntries.length === 0) {
+        isCustomLoopPlaying = false;
+        loopSlotIdx = 0;
+        loopSlotFrames = [];
+      } else {
+        loopSlotIdx = loopSlotIdx % customGifLoopEntries.length;
+        loopSlotFrameIdx = 0;
+        loopSlotStartedAt = performance.now();
+        if (isCustomLoopPlaying) {
+          loadLoopSlotFrames(loopSlotIdx);
+        }
+      }
+      renderSavedGifsAndLoopUI();
+      updateActiveButtonUI();
+    }
+
+    function clearCustomGifLoop() {
+      customGifLoopEntries = [];
+      isCustomLoopPlaying = false;
+      loopSlotIdx = 0;
+      loopSlotFrames = [];
+      loopSlotFrameIdx = 0;
+      persistCustomLoopEntries();
+      renderSavedGifsAndLoopUI();
+      updateActiveButtonUI();
+      showFeedback('Cleared sequential GIF loop.', 'info');
+    }
+
+    async function loadLoopSlotFrames(slotIndex) {
+      if (customGifLoopEntries.length === 0) return [];
+      const idx = ((slotIndex % customGifLoopEntries.length) + customGifLoopEntries.length) % customGifLoopEntries.length;
+      const entry = customGifLoopEntries[idx];
+      const rec = savedGifRecords.find((r) => r.id === entry.id);
+      if (!rec) return [];
+      const t = typeof rec.threshold === 'number' ? rec.threshold : 135;
+      const frames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, t);
+      if (!isCustomLoopPlaying) return frames;
+      loopSlotIdx = idx;
+      loopSlotFrames = frames;
+      loopSlotFrameIdx = 0;
+      loopSlotStartedAt = performance.now();
+      lastLoopFrameAdvance = performance.now();
+      highlightActiveLoopSlotUI();
+      updateActiveButtonUI();
+      return frames;
+    }
+
+    async function buildFramesForCustomLoop() {
+      const byId = new Map(savedGifRecords.map((r) => [r.id, r]));
+      const combined = [];
+
+      for (const entry of customGifLoopEntries) {
+        if (combined.length >= MAX_UPLOAD_FRAMES) break;
+        const rec = byId.get(entry.id);
+        if (!rec) continue;
+        const t = typeof rec.threshold === 'number' ? rec.threshold : 135;
+        const frames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, t);
+        if (frames.length === 0) continue;
+        const targetMs = Math.max(500, sanitizeLoopDuration(entry.durationSec) * 1000);
+        const perFrameDelay = Math.max(40, Math.min(2000, Math.round(targetMs / frames.length)));
+        for (const f of frames) {
+          if (combined.length >= MAX_UPLOAD_FRAMES) break;
+          combined.push({
+            bitmap: f.bitmap,
+            canvas: f.canvas,
+            delayMs: perFrameDelay,
+          });
+        }
+      }
+
+      return combined;
+    }
+
+    async function toggleCustomGifLoopPlayback() {
+      if (customGifLoopEntries.length === 0) return;
+
+      if (!isCustomLoopPlaying) {
+        try {
+          isCustomGifPlaying = false;
+          isCustomLoopPlaying = true;
+          isChargerPlugged = false;
+          renderSavedGifsAndLoopUI();
+          const frames = await loadLoopSlotFrames(0);
+          if (frames.length === 0) {
+            isCustomLoopPlaying = false;
+            showFeedback('No frames available in sequential loop.', 'error');
+            renderSavedGifsAndLoopUI();
+            updateCustomGifControls();
+            return;
+          }
+          highlightActiveLoopSlotUI();
+          updateCustomGifControls();
+          updateActiveButtonUI();
+          const firstEntry = customGifLoopEntries[0];
+          const firstRec = savedGifRecords.find((r) => r.id === firstEntry.id);
+          showFeedback(
+            `Sequential loop started (${customGifLoopEntries.length} GIFs): "${(firstRec && firstRec.name) || 'GIF 1'}" for ${sanitizeLoopDuration(firstEntry.durationSec).toFixed(1)}s.`,
+            'success'
+          );
+        } catch (err) {
+          isCustomLoopPlaying = false;
+          renderSavedGifsAndLoopUI();
+          showFeedback(`Failed to start sequential loop: ${err.message}`, 'error');
+        }
+      } else {
+        isCustomLoopPlaying = false;
+        loopSlotFrames = [];
+        renderSavedGifsAndLoopUI();
+        updateCustomGifControls();
+        updateActiveButtonUI();
+        showFeedback('Stopped sequential GIF loop.', 'info');
+      }
+    }
+
+    async function uploadCustomLoopToMochi() {
+      if (customGifLoopEntries.length === 0) return;
+      try {
+        const loopFrames = await buildFramesForCustomLoop();
+        if (loopFrames.length === 0) return;
+        preparedGifFrames = loopFrames;
+        isCustomLoopPlaying = false;
+        loopSlotFrames = [];
+        isCustomGifPlaying = true;
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        renderSavedGifsAndLoopUI();
+        updateCustomGifControls();
+        await sendGifFramesToMochi(loopFrames, `Sequential Loop (${customGifLoopEntries.length} GIFs)`);
+      } catch (err) {
+        showFeedback(`Failed to prepare loop for upload: ${err.message}`, 'error');
+      }
+    }
+
+    async function handleGifFileSelected(event) {
+      const file = event && event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+
+      selectedGifFile = file;
+      selectedGifType = file.type || 'image/gif';
+      if (gifFileName) {
+        gifFileName.textContent = file.name;
+      }
+
+      try {
+        selectedGifDataUrl = await readFileAsDataUrl(file);
+        preparedGifFrames = await extractFramesFromSource(file, selectedGifType, gifThreshold);
+        isCustomLoopPlaying = false;
+        loopSlotFrames = [];
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        isCustomGifPlaying = preparedGifFrames.length > 0;
+        renderSavedGifsAndLoopUI();
+        updateCustomGifControls();
+        updateActiveButtonUI();
+        showFeedback(
+          `Prepared ${preparedGifFrames.length} frame(s) from "${file.name}" (max ${MAX_UPLOAD_FRAMES} frames for ESP32-C3 RAM).`,
+          'success'
+        );
+      } catch (err) {
+        preparedGifFrames = [];
+        selectedGifDataUrl = null;
+        isCustomGifPlaying = false;
+        updateCustomGifControls();
+        updateActiveButtonUI();
+        showFeedback(`GIF conversion error: ${err.message}`, 'error');
+      }
+    }
+
+    async function handleThresholdChange(val) {
+      gifThreshold = parseInt(val, 10) || 135;
+      if (thresholdLabel) {
+        thresholdLabel.textContent = String(gifThreshold);
+      }
+      if (selectedGifFile) {
+        const src = selectedGifDataUrl || selectedGifFile;
+        preparedGifFrames = await extractFramesFromSource(src, selectedGifType, gifThreshold);
+        customPreviewFrameIdx = 0;
+        updateCustomGifControls();
+      }
+    }
+
+    async function writeTextCommand(str) {
+      if (!isConnected || !bleCharacteristic) return false;
+      const encoded = new TextEncoder().encode(str);
+      if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
+        await bleCharacteristic.writeValueWithResponse(encoded);
+      } else {
+        await bleCharacteristic.writeValue(encoded);
+      }
+      return true;
+    }
+
+    async function writeBinaryChunk(uint8Arr) {
+      if (!isConnected || !bleCharacteristic) return false;
+      if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
+        await bleCharacteristic.writeValueWithResponse(uint8Arr);
+      } else {
+        await bleCharacteristic.writeValue(uint8Arr);
+      }
+      return true;
+    }
+
+    async function uploadSelectedGifToMochi() {
+      if (preparedGifFrames.length === 0) return;
+
+      if (!isConnected || !bleCharacteristic) {
+        isCustomLoopPlaying = false;
+        loopSlotFrames = [];
+        isCustomGifPlaying = true;
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        renderSavedGifsAndLoopUI();
+        updateCustomGifControls();
+        updateActiveButtonUI();
+        showFeedback(
+          'Not connected over BLE — playing your converted GIF in the live preview. Connect Keychain to flash to ESP32-C3!',
+          'info'
+        );
+        return;
+      }
+
+      isCustomLoopPlaying = false;
+      loopSlotFrames = [];
+      isCustomGifPlaying = true;
+      customPreviewFrameIdx = 0;
+      lastCustomPreviewAdvance = performance.now();
+      renderSavedGifsAndLoopUI();
+      const label = (selectedGifFile && selectedGifFile.name) || 'Custom GIF';
+      await sendGifFramesToMochi(preparedGifFrames, label);
+    }
+
+    async function toggleCustomGifPlayback() {
+      if (preparedGifFrames.length === 0) return;
+      isCustomGifPlaying = !isCustomGifPlaying;
+      if (isCustomGifPlaying) {
+        isCustomLoopPlaying = false;
+        isChargerPlugged = false;
+        loopSlotFrames = [];
+      }
+      customPreviewFrameIdx = 0;
+      lastCustomPreviewAdvance = performance.now();
+      renderSavedGifsAndLoopUI();
+      updateCustomGifControls();
+      updateActiveButtonUI();
+
+      if (isConnected && bleCharacteristic) {
+        await writeTextCommand(`GPLAY:${isCustomGifPlaying ? 1 : 0}`);
+      }
+      showFeedback(
+        isCustomGifPlaying ? 'Playing custom GIF.' : 'Returned to built-in Mochi faces.',
+        'info'
+      );
+    }
+
+    async function clearCustomGifEverywhere() {
+      preparedGifFrames = [];
+      selectedGifFile = null;
+      selectedGifDataUrl = null;
+      isCustomGifPlaying = false;
+      isCustomLoopPlaying = false;
+      loopSlotFrames = [];
+      customPreviewFrameIdx = 0;
+      if (gifFileName) gifFileName.textContent = 'Choose .gif, .png, or .jpg...';
+      if (gifFileInput) gifFileInput.value = '';
+      if (gifUploadProgressWrap) gifUploadProgressWrap.classList.add('hidden');
+      if (gifUploadProgressBar) gifUploadProgressBar.style.width = '0%';
+      renderSavedGifsAndLoopUI();
+      updateCustomGifControls();
+      updateActiveButtonUI();
+
+      if (isConnected && bleCharacteristic) {
+        await writeTextCommand('GCLEAR');
+      }
+      showFeedback('Cleared custom GIF frames.', 'info');
+    }
+
+    window.selectCommand = selectCommand;
+    window.toggleChargerSimulation = toggleChargerSimulation;
+    window.toggleInvertColors = toggleInvertColors;
+    window.toggleMouthPreview = toggleMouthPreview;
+    window.handleSpeedInput = handleSpeedInput;
+    window.handleSpeedCommit = handleSpeedCommit;
+    window.handleConnectClick = handleConnectClick;
+    window.handleDisconnectClick = handleDisconnectClick;
+    window.handleGifFileSelected = handleGifFileSelected;
+    window.handleThresholdChange = handleThresholdChange;
+    window.uploadSelectedGifToMochi = uploadSelectedGifToMochi;
+    window.toggleCustomGifPlayback = toggleCustomGifPlayback;
+    window.clearCustomGifEverywhere = clearCustomGifEverywhere;
+    window.saveCurrentGifToLibrary = saveCurrentGifToLibrary;
+    window.toggleCustomGifLoopPlayback = toggleCustomGifLoopPlayback;
+    window.uploadCustomLoopToMochi = uploadCustomLoopToMochi;
+    window.clearCustomGifLoop = clearCustomGifLoop;
+
+    // =========================================================================
+    // Live 128x64 OLED Eye Animation Engine (No Inner Pupils / Dots)
+    // =========================================================================
+    function configurePreviewForCommand(cmd) {
+      const now = performance.now();
+      previewBlinkStep = 0;
+      doubleBlinkPending = false;
+      winkPhase = 0;
+
+      if (cmd === '0') {
+        previewMood = '1';
+        previewTargetX = 0;
+        previewTargetY = 0;
+        nextRandomAt = now + 450;
+        nextBlinkAt = now + 2600;
+        nextGlanceAt = now + 2100;
+      } else if (cmd === '1') {
+        previewMood = '1';
+        previewTargetX = -7;
+        previewTargetY = -1.5;
+        nextBlinkAt = now + 1850;
+        nextGlanceAt = now + 2800;
+      } else if (cmd === '2') {
+        previewMood = '2';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === '3') {
+        previewMood = '3';
+        previewTargetX = 0;
+        previewTargetY = 0;
+        nextWinkAt = now + 450;
+      } else if (cmd === '4') {
+        previewMood = '4';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === '5') {
+        previewMood = '5';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === '6') {
+        previewMood = '6';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === '8') {
+        previewMood = '8';
+        previewTargetX = 0;
+        previewTargetY = 0;
+        bounceX = 64;
+        bounceY = 32;
+        bounceVx = (Math.random() < 0.5 ? -1 : 1) * 0.72;
+        bounceVy = (Math.random() < 0.5 ? -1 : 1) * 0.48;
+        bounceHappyUntil = 0;
+      } else if (cmd === '9') {
+        previewMood = '9';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === 'A') {
+        previewMood = 'A';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === 'B') {
+        previewMood = 'B';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === 'C') {
+        previewMood = 'C';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === 'D') {
+        previewMood = 'D';
+        chargeStartedAt = now;
+        previewTargetX = 0;
+        previewTargetY = 0;
+      }
+    }
+
+    function getChargeBlushProgress(now) {
+      const elapsed = Math.max(0, (now - chargeStartedAt) * animSpeed);
+      if (elapsed < 450) return 0;
+      const t = Math.min(1, (elapsed - 450) / 500);
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function fillRoundedRectPath(x, y, w, h, r) {
+      if (!ctx) return;
+      const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawSingleEyeCanvas(cx, cy, mood, blinkStep, isLeft, now) {
+      if (!ctx) return;
+      const fg = getFgColor();
+      const bg = getBgColor();
+
+      ctx.save();
+      ctx.strokeStyle = fg;
+      ctx.fillStyle = fg;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (mood === '2') {
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx - 11, cy + 4);
+        ctx.quadraticCurveTo(cx, cy - 10, cx + 11, cy + 4);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '3') {
+        if (isLeft && winkPhase > 0) {
+          ctx.lineWidth = 2.6;
+          if (winkPhase === 1 || winkPhase === 3) {
+            fillRoundedRectPath(cx - 13, cy - 5, 26, 10, 4);
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(cx - 11, cy + 2);
+            ctx.quadraticCurveTo(cx, cy - 7, cx + 11, cy + 2);
+            ctx.stroke();
+          }
+        } else {
+          fillRoundedRectPath(cx - 13, cy - 16, 26, 32, 8);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '4') {
+        const breathe = Math.sin((now * animSpeed) / 520) * 1.4;
+        const barH = Math.max(4, Math.min(8, 5.5 + breathe));
+        fillRoundedRectPath(cx - 13, cy - barH / 2 + 2, 26, barH, 3);
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '5') {
+        const wobbleX = Math.cos((now * animSpeed) / 260) * 2.2;
+        const wobbleY = Math.sin((now * animSpeed) / 310) * 1.8;
+        const angleBase = ((now * animSpeed) / 380) * (isLeft ? 1 : -1);
+
+        ctx.translate(cx + wobbleX, cy + wobbleY);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        const turns = 2.25;
+        const maxR = 11.5;
+        const steps = 48;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const r = 1.5 + t * (maxR - 1.5);
+          const theta = angleBase + t * turns * Math.PI * 2;
+          const px = Math.cos(theta) * r;
+          const py = Math.sin(theta) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '6') {
+        const tremor = Math.sin((now * animSpeed) / 95) * 0.6;
+        ctx.translate(cx, cy + tremor);
+        fillRoundedRectPath(-13, -10, 26, 20, 6);
+
+        ctx.fillStyle = bg;
+        ctx.beginPath();
+        if (isLeft) {
+          ctx.moveTo(-15, -14);
+          ctx.lineTo(15, -4);
+          ctx.lineTo(15, -14);
+        } else {
+          ctx.moveTo(15, -14);
+          ctx.lineTo(-15, -4);
+          ctx.lineTo(-15, -14);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        if (isLeft) {
+          ctx.moveTo(-12, -11);
+          ctx.lineTo(12, -3);
+        } else {
+          ctx.moveTo(12, -11);
+          ctx.lineTo(-12, -3);
+        }
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '8') {
+        if (now < bounceHappyUntil) {
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(cx - 8, cy + 3);
+          ctx.quadraticCurveTo(cx, cy - 7, cx + 8, cy + 3);
+          ctx.stroke();
+        } else {
+          fillRoundedRectPath(cx - 9, cy - 11, 18, 22, 6);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '9') {
+        const bob = Math.sin((now * animSpeed) / 360) * 1.2;
+        if (isLeft) {
+          fillRoundedRectPath(cx - 13, cy - 18 + bob, 26, 26, 7);
+        } else {
+          fillRoundedRectPath(cx - 12, cy - 7 - bob, 24, 20, 6);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (mood === 'A') {
+        const pulse = 1 + Math.sin((now * animSpeed) / 210) * 0.14;
+        ctx.translate(cx, cy + 1);
+        ctx.scale(pulse, pulse);
+        ctx.beginPath();
+        ctx.moveTo(0, 11);
+        ctx.bezierCurveTo(-17, 1, -15, -13, -6, -13);
+        ctx.bezierCurveTo(-1.5, -13, 0, -9.5, 0, -7.5);
+        ctx.bezierCurveTo(0, -9.5, 1.5, -13, 6, -13);
+        ctx.bezierCurveTo(15, -13, 17, 1, 0, 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === 'B') {
+        const jitter = Math.sin((now * animSpeed) / 70) * 0.6;
+        ctx.translate(cx + jitter, cy);
+        fillRoundedRectPath(-14, -18, 28, 36, 11);
+        ctx.restore();
+        return;
+      }
+
+      if (mood === 'C') {
+        const phase = (now * animSpeed) / 165;
+        const hop = Math.abs(Math.sin(phase + (isLeft ? 0 : Math.PI * 0.65))) * -4.2;
+        const squash = 1 + Math.abs(Math.sin(phase + (isLeft ? 0 : Math.PI * 0.65))) * 0.14;
+
+        ctx.translate(cx, cy + hop);
+        ctx.scale(squash, 2 - squash);
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-12, 4);
+        ctx.quadraticCurveTo(0, -12, 12, 4);
+        ctx.stroke();
+
+        const sx = isLeft ? -15 : 15;
+        const sy = -11;
+        const rot = phase * 0.65 * (isLeft ? 1 : -1);
+        const outerR = 3.6 + Math.sin(phase * 1.4) * 0.8;
+        const innerR = 1.1;
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const a = (i * Math.PI) / 4;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === 'D') {
+        const p = getChargeBlushProgress(now);
+        const flutter = p > 0.2 ? Math.sin((now * animSpeed) / 140) * 0.55 * p : 0;
+        const eyeH = 32 - p * 4;
+        const eyeY = -eyeH / 2 + flutter;
+
+        ctx.translate(cx, cy);
+        fillRoundedRectPath(-13, eyeY, 26, eyeH, 8);
+
+        if (p > 0.05) {
+          const cheekX = isLeft ? -14 : 14;
+          const cheekY = 17;
+          ctx.globalAlpha = Math.min(1, p * 1.25);
+          ctx.lineWidth = 1.7;
+          for (let i = -1; i <= 1; i++) {
+            const ox = cheekX + i * 4.5;
+            ctx.beginPath();
+            ctx.moveTo(ox - 1.6, cheekY + 2.4);
+            ctx.lineTo(ox + 1.6, cheekY - 2.4);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+        return;
+      }
+
+      ctx.translate(cx, cy);
+
+      if (previewBlinkStep === 2) {
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-11, 0);
+        ctx.lineTo(11, 0);
+        ctx.stroke();
+      } else if (previewBlinkStep === 1) {
+        fillRoundedRectPath(-13, -7, 26, 14, 4);
+      } else {
+        fillRoundedRectPath(-13, -16, 26, 32, 8);
+      }
+
+      ctx.restore();
+    }
+
+    function drawMouthCanvas(mood, lookOffsetX, eyeCy, now, faceCenterX = 64) {
+      if (!ctx || !showMouth) return;
+      const fg = getFgColor();
+
+      ctx.save();
+      ctx.strokeStyle = fg;
+      ctx.fillStyle = fg;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 1.8;
+
+      const shiftX = (mood === '1' || (selectedCmd === '0' && mood === '1'))
+        ? lookOffsetX * 0.25
+        : 0;
+      const mx = faceCenterX + shiftX;
+      const my = mood === '8' ? eyeCy + 4.5 : eyeCy + 6;
+
+      if (mood === '2') {
+        ctx.beginPath();
+        ctx.moveTo(mx - 6, my - 1);
+        ctx.quadraticCurveTo(mx - 3, my + 4, mx, my + 1);
+        ctx.quadraticCurveTo(mx + 3, my + 4, mx + 6, my - 1);
+        ctx.stroke();
+      } else if (mood === '8') {
+        if (now < bounceHappyUntil) {
+          ctx.beginPath();
+          ctx.moveTo(mx - 4.5, my - 0.5);
+          ctx.quadraticCurveTo(mx, my + 3.2, mx + 4.5, my - 0.5);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(mx - 3, my + 0.5);
+          ctx.lineTo(mx + 3, my + 0.5);
+          ctx.stroke();
+        }
+      } else if (mood === '3') {
+        const smirkLift = winkPhase === 2 ? -3.5 : -1.5;
+        ctx.beginPath();
+        ctx.moveTo(mx - 4, my + 1);
+        ctx.quadraticCurveTo(mx + 1, my + 2, mx + 6, my + smirkLift);
+        ctx.stroke();
+      } else if (mood === '4') {
+        ctx.beginPath();
+        ctx.ellipse(mx, my + 1, 2.6, 3.4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (mood === '5') {
+        const phase = (now * animSpeed) / 250;
+        ctx.beginPath();
+        ctx.moveTo(mx - 6, my + 1);
+        ctx.quadraticCurveTo(mx - 3, my - 2 + Math.sin(phase) * 1.4, mx, my + 1);
+        ctx.quadraticCurveTo(mx + 3, my + 4 - Math.sin(phase) * 1.4, mx + 6, my + 1);
+        ctx.stroke();
+      } else if (mood === '6') {
+        ctx.beginPath();
+        ctx.moveTo(mx - 5, my + 3);
+        ctx.quadraticCurveTo(mx, my - 2, mx + 5, my + 3);
+        ctx.stroke();
+      } else if (mood === '9') {
+        const wiggle = Math.sin((now * animSpeed) / 220) * 1.2;
+        ctx.beginPath();
+        ctx.moveTo(mx - 6, my + 1);
+        ctx.quadraticCurveTo(mx - 2, my - 2 + wiggle, mx, my + 1);
+        ctx.quadraticCurveTo(mx + 2, my + 4 - wiggle, mx + 6, my + 1);
+        ctx.stroke();
+      } else if (mood === 'A') {
+        const beatPhase = (now * animSpeed) / 210;
+        const beat = Math.sin(beatPhase);
+        const burstActive = now < loveBurstUntil;
+        const styleMode = burstActive
+          ? loveTapCount % 3
+          : Math.floor(((now * animSpeed) / 1400) % 3);
+        const pointerShift = lovePointerX * 2.2;
+
+        if (styleMode === 0) {
+          const smileDepth = 3.2 + Math.max(0, beat) * 1.6 + (burstActive ? 1.2 : 0);
+          ctx.beginPath();
+          ctx.moveTo(mx - 5 + pointerShift, my - 0.5);
+          ctx.quadraticCurveTo(mx + pointerShift, my + smileDepth, mx + 5 + pointerShift, my - 0.5);
+          ctx.stroke();
+        } else if (styleMode === 1) {
+          const puckerR = 2.4 + Math.max(0, beat) * 0.9 + (burstActive ? 0.8 : 0);
+          ctx.beginPath();
+          ctx.ellipse(mx + pointerShift, my + 1.2, puckerR * 1.05, puckerR * 0.9, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const wDrop = 3.4 + Math.max(0, beat) * 1.4 + (burstActive ? 1.0 : 0);
+          ctx.beginPath();
+          ctx.moveTo(mx - 6 + pointerShift, my - 1);
+          ctx.quadraticCurveTo(mx - 3 + pointerShift, my + wDrop, mx + pointerShift, my + 0.8);
+          ctx.quadraticCurveTo(mx + 3 + pointerShift, my + wDrop, mx + 6 + pointerShift, my - 1);
+          ctx.stroke();
+        }
+      } else if (mood === 'B') {
+        ctx.beginPath();
+        ctx.ellipse(mx, my + 1.5, 2.8, 3.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (mood === 'C') {
+        const cheerOpen = 4.5 + Math.abs(Math.sin((now * animSpeed) / 165)) * 3.0;
+        ctx.beginPath();
+        ctx.moveTo(mx - 7, my - 1);
+        ctx.quadraticCurveTo(mx, my + cheerOpen + 1.5, mx + 7, my - 1);
+        ctx.closePath();
+        ctx.stroke();
+      } else if (mood === 'D') {
+        const p = getChargeBlushProgress(now);
+        const halfW = 4 + p * 3.5;
+        const phase = (now * animSpeed) / 160;
+        const amp = p * 2.1;
+        const steps = 16;
+
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = mx - halfW + t * (halfW * 2);
+          const normalCurve = Math.sin(t * Math.PI) * 1.2 * (1 - p);
+          const squiggle = Math.sin(t * Math.PI * 3 + phase) * amp;
+          const y = my + 1 + normalCurve + squiggle;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(mx - 4, my + 1);
+        ctx.quadraticCurveTo(mx, my + 2.2, mx + 4, my + 1);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function drawBitmapFrameToCanvas(frameCanvas) {
+      if (!ctx || !frameCanvas) return;
+      if (!invertColors) {
+        ctx.drawImage(frameCanvas, 0, 0, OLED_WIDTH, OLED_HEIGHT);
+        return;
+      }
+
+      // Convert bright phosphor pixels on the offscreen frame into dark pixels on light background
+      const temp = document.createElement('canvas');
+      temp.width = OLED_WIDTH;
+      temp.height = OLED_HEIGHT;
+      const tctx = temp.getContext('2d');
+      tctx.drawImage(frameCanvas, 0, 0, OLED_WIDTH, OLED_HEIGHT);
+      const img = tctx.getImageData(0, 0, OLED_WIDTH, OLED_HEIGHT);
+      const data = img.data;
+      const fgRgb = [15, 23, 42];
+      const bgRgb = [238, 246, 255];
+
+      for (let i = 0; i < data.length; i += 4) {
+        const isLit = data[i] > 120 || data[i + 1] > 120 || data[i + 2] > 120;
+        const rgb = isLit ? fgRgb : bgRgb;
+        data[i] = rgb[0];
+        data[i + 1] = rgb[1];
+        data[i + 2] = rgb[2];
+        data[i + 3] = 255;
+      }
+      tctx.putImageData(img, 0, 0);
+      ctx.drawImage(temp, 0, 0, OLED_WIDTH, OLED_HEIGHT);
+    }
+
+    function renderPreviewFrame(now) {
+      if (!ctx) return;
+
+      try {
+        const rawDelta = lastFrameTime ? Math.min(100, Math.max(0, now - lastFrameTime)) : 16.67;
+        lastFrameTime = now;
+        const stepScale = (rawDelta / 16.67) * animSpeed;
+        const activeMood = isChargerPlugged ? 'D' : previewMood;
+
+        if (!isChargerPlugged && !isCustomGifPlaying && !isCustomLoopPlaying && selectedCmd === '0' && now >= nextRandomAt) {
+          const roll = Math.random();
+          if (roll < 0.26) {
+            previewMood = '1';
+            previewTargetX = Math.floor(Math.random() * 17) - 8;
+            previewTargetY = (Math.random() - 0.5) * 4;
+            doubleBlinkPending = false;
+            nextRandomAt = now + (5200 + Math.random() * 2600) / animSpeed;
+            nextGlanceAt = now + (2200 + Math.random() * 1600) / animSpeed;
+          } else if (roll < 0.40) {
+            previewMood = '2';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (3600 + Math.random() * 1800) / animSpeed;
+          } else if (roll < 0.51) {
+            previewMood = '3';
+          } else if (roll < 0.65) {
+            previewMood = '4';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (4400 + Math.random() * 2000) / animSpeed;
+          } else if (roll < 0.74) {
+            previewMood = '5';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (4400 + Math.random() * 2000) / animSpeed;
+          } else if (roll < 0.83) {
+            previewMood = '8';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            bounceX = 64;
+            bounceY = 32;
+            bounceVx = (Math.random() < 0.5 ? -1 : 1) * 0.72;
+            bounceVy = (Math.random() < 0.5 ? -1 : 1) * 0.48;
+            bounceHappyUntil = 0;
+            nextRandomAt = now + (5600 + Math.random() * 2200) / animSpeed;
+          } else if (roll < 0.88) {
+            previewMood = '9';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (4200 + Math.random() * 1800) / animSpeed;
+          } else if (roll < 0.92) {
+            previewMood = 'A';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (4000 + Math.random() * 1800) / animSpeed;
+          } else if (roll < 0.96) {
+            previewMood = 'B';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (3400 + Math.random() * 1500) / animSpeed;
+          } else {
+            previewMood = 'C';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (3800 + Math.random() * 1600) / animSpeed;
+          }
+        }
+
+        if (activeMood === '1') {
+          if (now >= nextGlanceAt) {
+            const glancePatterns = [
+              { x: -8, y: -1.5, hold: 2400 },
+              { x: 8, y: -1.0, hold: 2500 },
+              { x: 0, y: 1.5, hold: 2200 },
+              { x: -5, y: 1.5, hold: 2100 },
+              { x: 6, y: -2.0, hold: 2300 },
+            ];
+            const pick = glancePatterns[Math.floor(Math.random() * glancePatterns.length)];
+            previewTargetX = Math.abs(pick.x - previewTargetX) < 2 ? -pick.x : pick.x;
+            previewTargetY = pick.y;
+            nextGlanceAt = now + (pick.hold + Math.random() * 1100) / animSpeed;
+          }
+
+          if (now >= nextBlinkAt) {
+            previewBlinkStep = (previewBlinkStep + 1) % 3;
+            if (previewBlinkStep === 0) {
+              if (doubleBlinkPending) {
+                doubleBlinkPending = false;
+                nextBlinkAt = now + 190 / animSpeed;
+              } else {
+                doubleBlinkPending = Math.random() < 0.28;
+                nextBlinkAt = now + (2600 + Math.random() * 2200) / animSpeed;
+              }
+            } else if (previewBlinkStep === 1) {
+              nextBlinkAt = now + 85 / animSpeed;
+            } else {
+              nextBlinkAt = now + 135 / animSpeed;
+            }
+          }
+        } else {
+          previewBlinkStep = 0;
+          doubleBlinkPending = false;
+          if (activeMood !== '0') {
+            previewTargetY = 0;
+          }
+        }
+
+        if (activeMood === '3' && now >= nextWinkAt) {
+          winkPhase = (winkPhase + 1) % 4;
+          if (winkPhase === 0) {
+            nextWinkAt = now + 2600 / animSpeed;
+          } else if (winkPhase === 1) {
+            nextWinkAt = now + 110 / animSpeed;
+          } else if (winkPhase === 2) {
+            nextWinkAt = now + 680 / animSpeed;
+          } else {
+            nextWinkAt = now + 120 / animSpeed;
+          }
+        } else if (activeMood !== '3') {
+          winkPhase = 0;
+        }
+
+        const lookStepX = 0.14 * animSpeed;
+        if (previewLookX < previewTargetX) {
+          previewLookX = Math.min(previewTargetX, previewLookX + lookStepX);
+        } else if (previewLookX > previewTargetX) {
+          previewLookX = Math.max(previewTargetX, previewLookX - lookStepX);
+        }
+
+        const lookStepY = 0.08 * animSpeed;
+        if (previewLookY < previewTargetY) {
+          previewLookY = Math.min(previewTargetY, previewLookY + lookStepY);
+        } else if (previewLookY > previewTargetY) {
+          previewLookY = Math.max(previewTargetY, previewLookY - lookStepY);
+        }
+
+        ctx.fillStyle = getBgColor();
+        ctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+
+        if (isCustomLoopPlaying && customGifLoopEntries.length > 0) {
+          if (loopSlotFrames.length > 0) {
+            const safeIdx = loopSlotIdx % customGifLoopEntries.length;
+            const activeEntry = customGifLoopEntries[safeIdx];
+            const slotDurationMs = Math.max(500, sanitizeLoopDuration(activeEntry.durationSec) * 1000);
+            if (!loopSlotStartedAt) loopSlotStartedAt = now;
+
+            if (now - loopSlotStartedAt >= slotDurationMs) {
+              const nextIdx = (safeIdx + 1) % customGifLoopEntries.length;
+              loopSlotIdx = nextIdx;
+              loopSlotFrameIdx = 0;
+              loopSlotStartedAt = now;
+              lastLoopFrameAdvance = now;
+              highlightActiveLoopSlotUI();
+              updateActiveButtonUI();
+
+              const nextEntry = customGifLoopEntries[nextIdx];
+              const nextRec = savedGifRecords.find((r) => r.id === nextEntry.id);
+              if (nextRec && !isLoadingLoopSlot) {
+                isLoadingLoopSlot = true;
+                const t = typeof nextRec.threshold === 'number' ? nextRec.threshold : 135;
+                extractFramesFromSource(nextRec.dataUrl, nextRec.mimeType, t)
+                  .then((frames) => {
+                    if (isCustomLoopPlaying && loopSlotIdx === nextIdx) {
+                      loopSlotFrames = frames;
+                      loopSlotFrameIdx = 0;
+                      lastLoopFrameAdvance = performance.now();
+                    }
+                  })
+                  .finally(() => {
+                    isLoadingLoopSlot = false;
+                  });
+              }
+            }
+
+            const frameObj = loopSlotFrames[loopSlotFrameIdx % loopSlotFrames.length];
+            const stepDelay = Math.max(25, (frameObj.delayMs || 120) / animSpeed);
+            if (now - lastLoopFrameAdvance >= stepDelay) {
+              lastLoopFrameAdvance = now;
+              loopSlotFrameIdx = (loopSlotFrameIdx + 1) % loopSlotFrames.length;
+            }
+            if (frameObj && frameObj.canvas) {
+              drawBitmapFrameToCanvas(frameObj.canvas);
+            }
+          }
+          requestAnimationFrame(renderPreviewFrame);
+          return;
+        }
+
+        if (isCustomGifPlaying && preparedGifFrames.length > 0) {
+          const frameObj = preparedGifFrames[customPreviewFrameIdx % preparedGifFrames.length];
+          const stepDelay = Math.max(25, (frameObj.delayMs || 120) / animSpeed);
+          if (now - lastCustomPreviewAdvance >= stepDelay) {
+            lastCustomPreviewAdvance = now;
+            customPreviewFrameIdx = (customPreviewFrameIdx + 1) % preparedGifFrames.length;
+          }
+          if (frameObj && frameObj.canvas) {
+            drawBitmapFrameToCanvas(frameObj.canvas);
+          }
+          requestAnimationFrame(renderPreviewFrame);
+          return;
+        }
+
+        if (activeMood === '8') {
+          const halfEyeSpan = 17;
+          const eyeHalfW = 9;
+          const eyeHalfH = showMouth ? 13 : 11;
+          const minX = halfEyeSpan + eyeHalfW + 2;
+          const maxX = OLED_WIDTH - (halfEyeSpan + eyeHalfW + 2);
+          const minY = eyeHalfH + 2;
+          const maxY = OLED_HEIGHT - (eyeHalfH + 2);
+
+          bounceX += bounceVx * stepScale;
+          bounceY += bounceVy * stepScale;
+
+          let bounced = false;
+          if (bounceX <= minX) {
+            bounceX = minX;
+            bounceVx = Math.abs(bounceVx);
+            bounced = true;
+          } else if (bounceX >= maxX) {
+            bounceX = maxX;
+            bounceVx = -Math.abs(bounceVx);
+            bounced = true;
+          }
+
+          if (bounceY <= minY) {
+            bounceY = minY;
+            bounceVy = Math.abs(bounceVy);
+            bounced = true;
+          } else if (bounceY >= maxY) {
+            bounceY = maxY;
+            bounceVy = -Math.abs(bounceVy);
+            bounced = true;
+          }
+
+          if (bounced) {
+            bounceHappyUntil = now + 420 / animSpeed;
+          }
+
+          const leftCx = bounceX - halfEyeSpan;
+          const rightCx = bounceX + halfEyeSpan;
+          drawSingleEyeCanvas(leftCx, bounceY, '8', 0, true, now);
+          drawSingleEyeCanvas(rightCx, bounceY, '8', 0, false, now);
+          drawMouthCanvas('8', 0, bounceY, now, bounceX);
+        } else {
+          const yOffset = activeMood === '2'
+            ? Math.sin((now * animSpeed) / 240) * 1.0
+            : activeMood === '1'
+              ? previewLookY
+              : 0;
+          const leftCx = 40 + previewLookX;
+          const rightCx = 88 + previewLookX;
+          const eyeCy = 32 + yOffset;
+          const fg = getFgColor();
+
+          drawSingleEyeCanvas(leftCx, eyeCy, activeMood, previewBlinkStep, true, now);
+          drawSingleEyeCanvas(rightCx, eyeCy, activeMood, previewBlinkStep, false, now);
+          drawMouthCanvas(activeMood, previewLookX, eyeCy, now);
+
+          if (activeMood === '9') {
+            const qBob = Math.sin((now * animSpeed) / 300) * 1.4;
+            ctx.save();
+            ctx.strokeStyle = fg;
+            ctx.fillStyle = fg;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 1.6;
+            const qx = 113;
+            const qy = 11 + qBob;
+            ctx.beginPath();
+            ctx.arc(qx, qy, 3.2, Math.PI * 0.95, Math.PI * 0.3, false);
+            ctx.lineTo(qx, qy + 5.5);
+            ctx.stroke();
+            ctx.fillRect(qx - 0.9, qy + 8, 1.8, 1.8);
+            ctx.restore();
+          }
+
+          if (activeMood === 'B') {
+            const bBob = Math.sin((now * animSpeed) / 220) * 1.2;
+            ctx.save();
+            ctx.strokeStyle = fg;
+            ctx.fillStyle = fg;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 2.0;
+            const bx = 113;
+            const by = 8 + bBob;
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx, by + 7.5);
+            ctx.stroke();
+            ctx.fillRect(bx - 1, by + 10.2, 2, 2);
+            ctx.restore();
+          }
+
+          if (activeMood === 'D') {
+            const pulseAlpha = 0.6 + 0.4 * Math.sin((now * animSpeed) / 220);
+            ctx.save();
+            ctx.globalAlpha = pulseAlpha;
+            ctx.fillStyle = fg;
+            ctx.beginPath();
+            ctx.moveTo(115, 5);
+            ctx.lineTo(110, 12);
+            ctx.lineTo(113.5, 12);
+            ctx.lineTo(112, 18);
+            ctx.lineTo(118, 10.5);
+            ctx.lineTo(114.2, 10.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      } catch (err) {
+        showFeedback(`Preview render error: ${err.message}`, 'error');
+      }
+
+      requestAnimationFrame(renderPreviewFrame);
+    }
+
+    function updateLovePointerFromEvent(e) {
+      if (!mochiCanvas) return;
+      const rect = mochiCanvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      lovePointerX = Math.max(-1, Math.min(1, relX));
+    }
+
+    if (mochiCanvas) {
+      mochiCanvas.addEventListener('pointermove', (e) => {
+        updateLovePointerFromEvent(e);
+      });
+      mochiCanvas.addEventListener('pointerdown', (e) => {
+        updateLovePointerFromEvent(e);
+        if (previewMood === 'A' || selectedCmd === 'A') {
+          loveTapCount += 1;
+          loveBurstUntil = performance.now() + 900 / animSpeed;
+        }
+      });
+    }
+
+    window.addEventListener('resize', resizeMochiCanvas);
+    resizeMochiCanvas();
+    syncInvertVisuals();
+    updateConnectionUI();
+    updateBatteryUI();
+    updateActiveButtonUI();
+    updateCustomGifControls();
+    initPersistentGifLibrary();
+    configurePreviewForCommand('0');
+    requestAnimationFrame(renderPreviewFrame);
+  </script>
+</body>
+</html>
