@@ -38,6 +38,7 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    /* Subtle dark phosphor bezel for the 128x64 OLED preview frame */
     .oled-screen {
       background: radial-gradient(circle at 50% 45%, #121826 0%, #07090e 85%);
       box-shadow:
@@ -49,6 +50,7 @@
       filter: drop-shadow(0 0 8px rgba(224, 242, 254, 0.42));
     }
 
+    /* Responsive 128x64 monochrome OLED canvas sizing */
     #mochiCanvas {
       display: block;
       width: 100%;
@@ -61,6 +63,7 @@
 <body class="min-h-screen bg-oled-bg text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-200">
   <main class="mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-4 py-6 sm:px-6 sm:py-8">
     <div class="space-y-5">
+      <!-- Top Header & Status Badge -->
       <header class="flex items-center justify-between gap-2">
         <div>
           <p class="text-xs font-medium uppercase tracking-wider text-blue-400">ESP32-C3 BLE</p>
@@ -78,6 +81,7 @@
             <span id="statusText">Disconnected</span>
           </div>
 
+          <!-- Battery Indicator Badge -->
           <div
             id="batteryBadge"
             role="status"
@@ -97,6 +101,7 @@
         </div>
       </header>
 
+      <!-- Live 128x64 Monochrome OLED Preview -->
       <section
         aria-label="Live OLED Preview"
         class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
@@ -143,6 +148,7 @@
           ></canvas>
         </div>
 
+        <!-- Animation Speed Control -->
         <div class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-oled-border bg-oled-elevated/50 px-3 py-2">
           <label for="speedSlider" class="text-xs font-medium text-slate-300">
             Animation Speed
@@ -173,6 +179,7 @@
         </p>
       </section>
 
+      <!-- Connection Controls -->
       <section aria-label="Bluetooth Connection" class="flex gap-2.5">
         <button
           id="connectBtn"
@@ -194,6 +201,7 @@
         </button>
       </section>
 
+      <!-- Scan Fallback Option if Prefix Filter Hides the Board -->
       <label class="flex cursor-pointer items-center justify-between rounded-xl border border-oled-border bg-oled-card/70 px-3.5 py-2 text-xs text-slate-300">
         <span>Show all nearby BLE devices if MochiKeychain isn't listed</span>
         <input
@@ -203,6 +211,7 @@
         />
       </label>
 
+      <!-- Custom GIF / Image Uploader Card -->
       <section
         aria-label="Custom GIF Uploader"
         class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
@@ -298,6 +307,7 @@
         </div>
       </section>
 
+      <!-- Animation / Mood Buttons -->
       <section
         aria-label="Animation Controls"
         class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
@@ -308,6 +318,7 @@
         </div>
 
         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <!-- '0' Auto Random Loop -->
           <button
             id="cmd-0"
             type="button"
@@ -321,6 +332,7 @@
             <span class="rounded-md bg-blue-500/20 px-2 py-1 font-mono text-xs font-semibold text-blue-200">0</span>
           </button>
 
+          <!-- '1' Look & Blink -->
           <button
             id="cmd-1"
             type="button"
@@ -334,6 +346,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">1</span>
           </button>
 
+          <!-- '2' Happy ^ ^ -->
           <button
             id="cmd-2"
             type="button"
@@ -347,6 +360,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">2</span>
           </button>
 
+          <!-- '3' Wink -->
           <button
             id="cmd-3"
             type="button"
@@ -360,6 +374,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">3</span>
           </button>
 
+          <!-- '4' Sleepy -->
           <button
             id="cmd-4"
             type="button"
@@ -373,6 +388,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">4</span>
           </button>
 
+          <!-- '5' Dizzy -->
           <button
             id="cmd-5"
             type="button"
@@ -386,6 +402,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">5</span>
           </button>
 
+          <!-- '6' Angry -->
           <button
             id="cmd-6"
             type="button"
@@ -399,6 +416,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">6</span>
           </button>
 
+          <!-- '8' DVD / Old TV Bounce -->
           <button
             id="cmd-8"
             type="button"
@@ -412,6 +430,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">8</span>
           </button>
 
+          <!-- '9' Confused -->
           <button
             id="cmd-9"
             type="button"
@@ -425,6 +444,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">9</span>
           </button>
 
+          <!-- 'A' Love -->
           <button
             id="cmd-A"
             type="button"
@@ -438,6 +458,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">A</span>
           </button>
 
+          <!-- 'B' Surprised -->
           <button
             id="cmd-B"
             type="button"
@@ -451,6 +472,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">B</span>
           </button>
 
+          <!-- 'C' Excited -->
           <button
             id="cmd-C"
             type="button"
@@ -464,6 +486,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">C</span>
           </button>
 
+          <!-- 'D' Charging Blush -->
           <button
             id="cmd-D"
             type="button"
@@ -479,6 +502,7 @@
         </div>
       </section>
 
+      <!-- Feedback / Error Banner (no alert() or confirm()) -->
       <div
         id="feedbackBox"
         role="alert"
@@ -486,18 +510,23 @@
       ></div>
     </div>
 
+    <!-- Footer Hint -->
     <footer class="mt-6 text-center text-[11px] leading-relaxed text-slate-500">
       Web Bluetooth requires HTTPS or localhost in Chrome/Edge (Android &amp; Desktop).
     </footer>
   </main>
 
   <script>
+    // =========================================================================
+    // BLE Configuration & State
+    // =========================================================================
     const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
     const CHARACTERISTIC_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
     const BATTERY_SERVICE_UUID = 'battery_service';
     const BATTERY_LEVEL_CHAR_UUID = 'battery_level';
     const NAME_PREFIX = 'MochiKeychain';
 
+    // Logical OLED resolution (128x64 monochrome)
     const OLED_WIDTH = 128;
     const OLED_HEIGHT = 64;
     const PHOSPHOR_COLOR = '#e8f4ff';
@@ -529,6 +558,9 @@
     let showMouth = true;
     let animSpeed = 1.0;
 
+    // =========================================================================
+    // Mochi Live Preview Animation State (128x64 logical coordinates)
+    // =========================================================================
     let previewMood = '1';
     let previewLookX = 0;
     let previewTargetX = 0;
@@ -543,19 +575,23 @@
     let nextBlinkAt = 0;
     let lastFrameTime = 0;
 
+    // Old-TV / DVD screensaver bounce state (128x64 logical pixels)
     let bounceX = 64;
     let bounceY = 32;
     let bounceVx = 0.68;
     let bounceVy = 0.46;
     let bounceHappyUntil = 0;
 
+    // Interactive Love ('A') mouth state
     let loveBurstUntil = 0;
     let loveTapCount = 0;
     let lovePointerX = 0;
 
+    // Plug-in / Charging Blush ('D') state
     let isChargerPlugged = false;
     let chargeStartedAt = 0;
 
+    // Custom GIF upload & live preview state (max 12 frames * 1024 bytes = 128x64 monochrome)
     const MAX_UPLOAD_FRAMES = 12;
     const BLE_CHUNK_BYTES = 180;
     let selectedGifFile = null;
@@ -566,6 +602,9 @@
     let lastCustomPreviewAdvance = 0;
     let isUploadingGif = false;
 
+    // =========================================================================
+    // DOM References
+    // =========================================================================
     const oledFrame = document.getElementById('oledFrame');
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
@@ -597,6 +636,9 @@
     const gifUploadProgressText = document.getElementById('gifUploadProgressText');
     const scanAllBleToggle = document.getElementById('scanAllBleToggle');
 
+    // =========================================================================
+    // UI & Canvas Sizing Helpers
+    // =========================================================================
     function showFeedback(message, tone = 'info') {
       if (!feedbackBox) return;
 
@@ -850,6 +892,9 @@
       }
     }
 
+    // =========================================================================
+    // Web Bluetooth Handlers
+    // =========================================================================
     function onDeviceDisconnected() {
       isConnected = false;
       isConnecting = false;
@@ -868,7 +913,7 @@
 
       if (!navigator.bluetooth) {
         showFeedback(
-          'Web Bluetooth is not supported here (or is blocked inside an embedded iframe). Open this page directly over HTTPS or localhost in Chrome/Edge.',
+          'Web Bluetooth is not supported in this browser. Use Chrome or Edge on Android/Desktop over HTTPS or localhost (not file://).',
           'error'
         );
         return;
@@ -879,7 +924,7 @@
           const btAvailable = await navigator.bluetooth.getAvailability();
           if (!btAvailable) {
             showFeedback(
-              'Bluetooth adapter reports unavailable or turned off. Enable Bluetooth in system settings and try again.',
+              'Computer/phone Bluetooth adapter reports unavailable or turned off. Enable Bluetooth in system settings and try again.',
               'error'
             );
             return;
@@ -940,7 +985,7 @@
           );
         } else if (err && err.name === 'SecurityError') {
           showFeedback(
-            'Bluetooth access blocked. Host this page directly on http://localhost or https:// (not inside a Google Sites embed iframe) and allow Bluetooth permission.',
+            'Bluetooth access blocked. Open via http://localhost or https:// (not file://) and allow Bluetooth permission in Chrome/Edge.',
             'error'
           );
         } else if (err && err.name === 'NotSupportedError') {
@@ -1028,6 +1073,9 @@
     window.toggleCustomGifPlayback = toggleCustomGifPlayback;
     window.clearCustomGifEverywhere = clearCustomGifEverywhere;
 
+    // =========================================================================
+    // Custom GIF / Image -> 128x64 Monochrome Frame Converter & BLE Streamer
+    // =========================================================================
     function updateCustomGifControls() {
       const hasFrames = preparedGifFrames.length > 0;
       if (customGifBadge) {
@@ -1331,6 +1379,9 @@
       showFeedback('Cleared custom GIF frames.', 'info');
     }
 
+    // =========================================================================
+    // Live 128x64 OLED Eye Animation Engine (No Inner Pupils / Dots)
+    // =========================================================================
     function configurePreviewForCommand(cmd) {
       const now = performance.now();
       previewBlinkStep = 0;
