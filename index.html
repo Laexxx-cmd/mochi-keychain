@@ -304,6 +304,73 @@
             </div>
             <p id="gifUploadProgressText" class="text-[11px] text-slate-400"></p>
           </div>
+
+          <!-- Saved GIFs Library, Per-GIF Brightness Threshold & Custom Loop Builder -->
+          <div class="space-y-2.5 rounded-xl border border-oled-border bg-oled-elevated/40 p-3 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-semibold text-slate-200">Saved GIFs</span>
+              <button
+                id="saveCurrentGifBtn"
+                type="button"
+                onclick="saveCurrentGifToLibrary()"
+                disabled
+                class="rounded-lg border border-blue-500/40 bg-blue-500/15 px-2.5 py-1 text-[11px] font-semibold text-blue-200 transition hover:bg-blue-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Save GIF
+              </button>
+            </div>
+
+            <div id="savedGifList" class="space-y-1.5">
+              <p id="savedGifEmptyText" class="text-[11px] text-slate-400">
+                No saved GIFs yet. Choose a file and tap Save GIF.
+              </p>
+            </div>
+
+            <div class="space-y-2 border-t border-oled-border/80 pt-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-slate-200">Custom GIF Loop</span>
+                <span id="customLoopCountBadge" class="font-mono text-[11px] text-slate-400">
+                  0 in loop
+                </span>
+              </div>
+
+              <div id="customLoopItems" class="flex flex-wrap gap-1.5">
+                <span id="customLoopEmptyText" class="text-[11px] text-slate-400">
+                  Add saved GIFs below to build a custom loop.
+                </span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button
+                  id="toggleCustomLoopBtn"
+                  type="button"
+                  onclick="toggleCustomGifLoopPlayback()"
+                  disabled
+                  class="flex-1 rounded-lg border border-blue-500/40 bg-blue-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-blue-200 transition hover:bg-blue-500/25 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Play Loop
+                </button>
+                <button
+                  id="uploadCustomLoopBtn"
+                  type="button"
+                  onclick="uploadCustomLoopToMochi()"
+                  disabled
+                  class="rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1.5 text-[11px] font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Send Loop
+                </button>
+                <button
+                  id="clearCustomLoopBtn"
+                  type="button"
+                  onclick="clearCustomGifLoop()"
+                  disabled
+                  class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Clear Loop
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -595,12 +662,27 @@
     const MAX_UPLOAD_FRAMES = 12;
     const BLE_CHUNK_BYTES = 180;
     let selectedGifFile = null;
+    let selectedGifDataUrl = null;
+    let selectedGifType = 'image/gif';
     let preparedGifFrames = [];
     let gifThreshold = 135;
     let isCustomGifPlaying = false;
     let customPreviewFrameIdx = 0;
     let lastCustomPreviewAdvance = 0;
     let isUploadingGif = false;
+
+    // Persistent GIF Library & Custom Loop State
+    const GIF_DB_NAME = 'MochiKeychainGifDB';
+    const GIF_DB_VERSION = 1;
+    const GIF_STORE_NAME = 'saved_gifs';
+    const CUSTOM_LOOP_STORAGE_KEY = 'mochi_custom_gif_loop_v1';
+    let gifDbPromise = null;
+    let savedGifRecords = [];
+    let customGifLoopIds = [];
+    let isCustomLoopPlaying = false;
+    let loopSlotIdx = 0;
+    let loopFrameIdx = 0;
+    let lastLoopAdvance = 0;
 
     // =========================================================================
     // DOM References
@@ -635,6 +717,15 @@
     const gifUploadProgressBar = document.getElementById('gifUploadProgressBar');
     const gifUploadProgressText = document.getElementById('gifUploadProgressText');
     const scanAllBleToggle = document.getElementById('scanAllBleToggle');
+    const saveCurrentGifBtn = document.getElementById('saveCurrentGifBtn');
+    const savedGifList = document.getElementById('savedGifList');
+    const savedGifEmptyText = document.getElementById('savedGifEmptyText');
+    const customLoopCountBadge = document.getElementById('customLoopCountBadge');
+    const customLoopItems = document.getElementById('customLoopItems');
+    const customLoopEmptyText = document.getElementById('customLoopEmptyText');
+    const toggleCustomLoopBtn = document.getElementById('toggleCustomLoopBtn');
+    const uploadCustomLoopBtn = document.getElementById('uploadCustomLoopBtn');
+    const clearCustomLoopBtn = document.getElementById('clearCustomLoopBtn');
 
     // =========================================================================
     // UI & Canvas Sizing Helpers
@@ -801,7 +892,15 @@
     function updateActiveButtonUI() {
       const meta = COMMAND_META[selectedCmd] || COMMAND_META['0'];
       if (activeModeLabel) {
-        activeModeLabel.textContent = isChargerPlugged ? '⚡ Charging Blush' : meta.short;
+        if (isChargerPlugged) {
+          activeModeLabel.textContent = '⚡ Charging Blush';
+        } else if (isCustomLoopPlaying && customGifLoopIds.length > 0) {
+          activeModeLabel.textContent = `Custom Loop (${customGifLoopIds.length})`;
+        } else if (isCustomGifPlaying && preparedGifFrames.length > 0) {
+          activeModeLabel.textContent = `Custom GIF (${preparedGifFrames.length}f)`;
+        } else {
+          activeModeLabel.textContent = meta.short;
+        }
       }
 
       if (plugSimBtn) {
@@ -845,6 +944,7 @@
     async function toggleChargerSimulation() {
       isChargerPlugged = !isChargerPlugged;
       if (isChargerPlugged) {
+        isCustomLoopPlaying = false;
         chargeStartedAt = performance.now();
         previewLookX = 0;
         previewTargetX = 0;
@@ -862,6 +962,7 @@
         }
         showFeedback(`Charger unplugged: returned to ${COMMAND_META[selectedCmd].short}.`, 'info');
       }
+      updateCustomGifControls();
       updateActiveButtonUI();
     }
 
@@ -1043,8 +1144,10 @@
     async function selectCommand(cmd) {
       if (!COMMAND_META[cmd]) return;
       isChargerPlugged = false;
+      isCustomLoopPlaying = false;
       selectedCmd = cmd;
       updateActiveButtonUI();
+      updateCustomGifControls();
       configurePreviewForCommand(cmd);
 
       if (isConnected && bleCharacteristic) {
@@ -1060,24 +1163,115 @@
       }
     }
 
-    window.selectCommand = selectCommand;
-    window.toggleChargerSimulation = toggleChargerSimulation;
-    window.toggleMouthPreview = toggleMouthPreview;
-    window.handleSpeedInput = handleSpeedInput;
-    window.handleSpeedCommit = handleSpeedCommit;
-    window.handleConnectClick = handleConnectClick;
-    window.handleDisconnectClick = handleDisconnectClick;
-    window.handleGifFileSelected = handleGifFileSelected;
-    window.handleThresholdChange = handleThresholdChange;
-    window.uploadSelectedGifToMochi = uploadSelectedGifToMochi;
-    window.toggleCustomGifPlayback = toggleCustomGifPlayback;
-    window.clearCustomGifEverywhere = clearCustomGifEverywhere;
+    // =========================================================================
+    // Persistent Storage (IndexedDB for GIFs + localStorage for Loop)
+    // =========================================================================
+    function openGifDatabase() {
+      if (gifDbPromise) return gifDbPromise;
+      gifDbPromise = new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) {
+          reject(new Error('IndexedDB is unavailable in this browser.'));
+          return;
+        }
+        const req = indexedDB.open(GIF_DB_NAME, GIF_DB_VERSION);
+        req.onupgradeneeded = (event) => {
+          const db = event.target.result;
+          if (!db.objectStoreNames.contains(GIF_STORE_NAME)) {
+            db.createObjectStore(GIF_STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error('Failed to open GIF storage.'));
+      });
+      return gifDbPromise;
+    }
+
+    async function dbGetAllSavedGifs() {
+      const db = await openGifDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(GIF_STORE_NAME, 'readonly');
+        const store = tx.objectStore(GIF_STORE_NAME);
+        const req = store.getAll();
+        req.onsuccess = () => {
+          const rows = Array.isArray(req.result) ? req.result : [];
+          rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+          resolve(rows);
+        };
+        req.onerror = () => reject(req.error || new Error('Failed to read saved GIFs.'));
+      });
+    }
+
+    async function dbPutSavedGif(record) {
+      const db = await openGifDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(GIF_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(GIF_STORE_NAME);
+        const req = store.put(record);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error || new Error('Failed to save GIF.'));
+      });
+    }
+
+    async function dbDeleteSavedGif(id) {
+      const db = await openGifDatabase();
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(GIF_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(GIF_STORE_NAME);
+        const req = store.delete(id);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error || new Error('Failed to delete GIF.'));
+      });
+    }
+
+    function persistCustomLoopIds() {
+      try {
+        localStorage.setItem(CUSTOM_LOOP_STORAGE_KEY, JSON.stringify(customGifLoopIds));
+      } catch (_err) {
+        // Ignore storage quota errors
+      }
+    }
+
+    function loadPersistedCustomLoopIds() {
+      try {
+        const raw = localStorage.getItem(CUSTOM_LOOP_STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.filter((x) => typeof x === 'string') : [];
+      } catch (_err) {
+        return [];
+      }
+    }
+
+    function readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Could not read file data.'));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const parts = dataUrl.split(',');
+      if (parts.length < 2) throw new Error('Invalid image data URL.');
+      const mimeMatch = parts[0].match(/data:([^;]+);base64/);
+      const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
+      const binaryStr = atob(parts[1]);
+      const len = binaryStr.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) {
+        bytes[i] = binaryStr.charCodeAt(i);
+      }
+      return new Blob([bytes], { type: mime });
+    }
 
     // =========================================================================
     // Custom GIF / Image -> 128x64 Monochrome Frame Converter & BLE Streamer
     // =========================================================================
     function updateCustomGifControls() {
       const hasFrames = preparedGifFrames.length > 0;
+      const hasLoopItems = customGifLoopIds.length > 0;
+
       if (customGifBadge) {
         customGifBadge.textContent = hasFrames
           ? `${preparedGifFrames.length} frame${preparedGifFrames.length === 1 ? '' : 's'}`
@@ -1093,8 +1287,34 @@
       if (clearCustomGifBtn) {
         clearCustomGifBtn.disabled = !hasFrames || isUploadingGif;
       }
-      if (activeModeLabel && isCustomGifPlaying && hasFrames) {
-        activeModeLabel.textContent = `Custom GIF (${preparedGifFrames.length}f)`;
+      if (saveCurrentGifBtn) {
+        saveCurrentGifBtn.disabled = !selectedGifDataUrl || !hasFrames || isUploadingGif;
+      }
+      if (customLoopCountBadge) {
+        customLoopCountBadge.textContent = `${customGifLoopIds.length} in loop`;
+      }
+      if (toggleCustomLoopBtn) {
+        toggleCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
+        toggleCustomLoopBtn.textContent = isCustomLoopPlaying ? 'Stop Loop' : 'Play Loop';
+      }
+      if (uploadCustomLoopBtn) {
+        uploadCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
+      }
+      if (clearCustomLoopBtn) {
+        clearCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
+      }
+
+      if (activeModeLabel) {
+        if (isChargerPlugged) {
+          activeModeLabel.textContent = '⚡ Charging Blush';
+        } else if (isCustomLoopPlaying && hasLoopItems) {
+          activeModeLabel.textContent = `Custom Loop (${customGifLoopIds.length})`;
+        } else if (isCustomGifPlaying && hasFrames) {
+          activeModeLabel.textContent = `Custom GIF (${preparedGifFrames.length}f)`;
+        } else {
+          const meta = COMMAND_META[selectedCmd] || COMMAND_META['0'];
+          activeModeLabel.textContent = meta.short;
+        }
       }
     }
 
@@ -1150,15 +1370,17 @@
       return { bitmap, canvas: previewOff };
     }
 
-    async function extractFramesFromFile(file, threshold) {
+    async function extractFramesFromSource(source, mimeType, threshold) {
       const frames = [];
+      const isBlob = typeof Blob !== 'undefined' && source instanceof Blob;
+      const effectiveType = isBlob ? (source.type || mimeType || 'image/gif') : (mimeType || 'image/gif');
 
-      if (typeof window.ImageDecoder !== 'undefined' && file.type === 'image/gif') {
+      if (typeof window.ImageDecoder !== 'undefined' && effectiveType === 'image/gif') {
         try {
-          const arrayBuffer = await file.arrayBuffer();
+          const arrayBuffer = isBlob ? await source.arrayBuffer() : await dataUrlToBlob(source).arrayBuffer();
           const decoder = new window.ImageDecoder({
             data: arrayBuffer,
-            type: file.type,
+            type: effectiveType,
           });
           await decoder.tracks.ready;
           const track = decoder.tracks.selectedTrack;
@@ -1193,7 +1415,7 @@
         }
       }
 
-      const imgUrl = URL.createObjectURL(file);
+      const objectUrl = isBlob ? URL.createObjectURL(source) : String(source);
       try {
         await new Promise((resolve, reject) => {
           const img = new Image();
@@ -1213,13 +1435,364 @@
             resolve();
           };
           img.onerror = () => reject(new Error('Could not decode selected image file.'));
-          img.src = imgUrl;
+          img.src = objectUrl;
         });
       } finally {
-        URL.revokeObjectURL(imgUrl);
+        if (isBlob) {
+          URL.revokeObjectURL(objectUrl);
+        }
       }
 
       return frames;
+    }
+
+    function renderSavedGifsAndLoopUI() {
+      if (savedGifList) {
+        savedGifList.innerHTML = '';
+        if (savedGifRecords.length === 0) {
+          const p = document.createElement('p');
+          p.id = 'savedGifEmptyText';
+          p.className = 'text-[11px] text-slate-400';
+          p.textContent = 'No saved GIFs yet. Choose a file and tap Save GIF.';
+          savedGifList.appendChild(p);
+        } else {
+          savedGifRecords.forEach((rec) => {
+            const row = document.createElement('div');
+            row.className =
+              'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card/80 p-2';
+
+            const topLine = document.createElement('div');
+            topLine.className = 'flex items-center justify-between gap-2';
+
+            const nameSpan = document.createElement('span');
+            nameSpan.className = 'truncate font-medium text-slate-200';
+            nameSpan.textContent = rec.name || 'Untitled GIF';
+
+            const btnGroup = document.createElement('div');
+            btnGroup.className = 'flex shrink-0 items-center gap-1';
+
+            const loadBtn = document.createElement('button');
+            loadBtn.type = 'button';
+            loadBtn.className =
+              'rounded border border-blue-500/30 bg-blue-500/15 px-2 py-0.5 text-[11px] font-medium text-blue-200 transition hover:bg-blue-500/25';
+            loadBtn.textContent = 'Load';
+            loadBtn.onclick = () => loadSavedGifById(rec.id);
+
+            const addLoopBtn = document.createElement('button');
+            addLoopBtn.type = 'button';
+            addLoopBtn.className =
+              'rounded border border-oled-border bg-oled-elevated px-2 py-0.5 text-[11px] font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800';
+            addLoopBtn.textContent = '+ Loop';
+            addLoopBtn.onclick = () => addSavedGifToLoop(rec.id);
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className =
+              'rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/20';
+            delBtn.textContent = 'Delete';
+            delBtn.onclick = () => deleteSavedGifById(rec.id);
+
+            btnGroup.appendChild(loadBtn);
+            btnGroup.appendChild(addLoopBtn);
+            btnGroup.appendChild(delBtn);
+
+            topLine.appendChild(nameSpan);
+            topLine.appendChild(btnGroup);
+
+            const threshLine = document.createElement('div');
+            threshLine.className = 'flex items-center justify-between gap-2 text-[11px] text-slate-400';
+
+            const threshLabel = document.createElement('span');
+            const recThresh = typeof rec.threshold === 'number' ? rec.threshold : 135;
+            threshLabel.innerHTML = `Threshold: <span class="font-mono text-blue-300">${recThresh}</span>`;
+
+            const threshInput = document.createElement('input');
+            threshInput.type = 'range';
+            threshInput.min = '40';
+            threshInput.max = '220';
+            threshInput.step = '5';
+            threshInput.value = String(recThresh);
+            threshInput.className = 'h-1.5 w-24 cursor-pointer accent-blue-400';
+            threshInput.oninput = (ev) => {
+              const nextVal = parseInt(ev.target.value, 10) || 135;
+              threshLabel.innerHTML = `Threshold: <span class="font-mono text-blue-300">${nextVal}</span>`;
+            };
+            threshInput.onchange = (ev) => {
+              const nextVal = parseInt(ev.target.value, 10) || 135;
+              updateSavedGifThreshold(rec.id, nextVal);
+            };
+
+            threshLine.appendChild(threshLabel);
+            threshLine.appendChild(threshInput);
+
+            row.appendChild(topLine);
+            row.appendChild(threshLine);
+            savedGifList.appendChild(row);
+          });
+        }
+      }
+
+      if (customLoopItems) {
+        customLoopItems.innerHTML = '';
+        if (customGifLoopIds.length === 0) {
+          const span = document.createElement('span');
+          span.id = 'customLoopEmptyText';
+          span.className = 'text-[11px] text-slate-400';
+          span.textContent = 'Add saved GIFs below to build a custom loop.';
+          customLoopItems.appendChild(span);
+        } else {
+          const byId = new Map(savedGifRecords.map((r) => [r.id, r]));
+          customGifLoopIds.forEach((gifId, idx) => {
+            const rec = byId.get(gifId);
+            if (!rec) return;
+
+            const chip = document.createElement('div');
+            chip.className =
+              'inline-flex items-center gap-1 rounded-md border border-oled-border bg-oled-card px-2 py-0.5 text-[11px] text-slate-200';
+
+            const label = document.createElement('span');
+            label.className = 'max-w-[110px] truncate';
+            label.textContent = `${idx + 1}. ${rec.name || 'GIF'}`;
+
+            const removeBtn = document.createElement('button');
+            removeBtn.type = 'button';
+            removeBtn.className = 'ml-0.5 text-rose-300 hover:text-rose-100';
+            removeBtn.setAttribute('aria-label', `Remove ${rec.name || 'GIF'} from loop`);
+            removeBtn.textContent = '×';
+            removeBtn.onclick = () => removeLoopSlotAt(idx);
+
+            chip.appendChild(label);
+            chip.appendChild(removeBtn);
+            customLoopItems.appendChild(chip);
+          });
+        }
+      }
+
+      updateCustomGifControls();
+    }
+
+    async function initPersistentGifLibrary() {
+      try {
+        savedGifRecords = await dbGetAllSavedGifs();
+        const validIds = new Set(savedGifRecords.map((r) => r.id));
+        const loadedIds = loadPersistedCustomLoopIds();
+        customGifLoopIds = loadedIds.filter((id) => validIds.has(id));
+        if (customGifLoopIds.length !== loadedIds.length) {
+          persistCustomLoopIds();
+        }
+        renderSavedGifsAndLoopUI();
+      } catch (_err) {
+        savedGifRecords = [];
+        customGifLoopIds = [];
+        renderSavedGifsAndLoopUI();
+      }
+    }
+
+    async function saveCurrentGifToLibrary() {
+      if (!selectedGifDataUrl || preparedGifFrames.length === 0) return;
+
+      try {
+        const id = `gif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        const name = (selectedGifFile && selectedGifFile.name) ? selectedGifFile.name : 'Saved GIF';
+        const record = {
+          id,
+          name,
+          mimeType: selectedGifType || 'image/gif',
+          dataUrl: selectedGifDataUrl,
+          threshold: gifThreshold,
+          createdAt: Date.now(),
+        };
+        await dbPutSavedGif(record);
+        savedGifRecords.push(record);
+        renderSavedGifsAndLoopUI();
+        showFeedback(`Saved "${name}" with brightness threshold ${gifThreshold}.`, 'success');
+      } catch (err) {
+        showFeedback(`Could not save GIF: ${err.message}`, 'error');
+      }
+    }
+
+    async function updateSavedGifThreshold(id, nextThreshold) {
+      const idx = savedGifRecords.findIndex((r) => r.id === id);
+      if (idx === -1) return;
+
+      const clamped = Math.min(220, Math.max(40, parseInt(nextThreshold, 10) || 135));
+      savedGifRecords[idx].threshold = clamped;
+
+      try {
+        await dbPutSavedGif(savedGifRecords[idx]);
+        if (selectedGifDataUrl === savedGifRecords[idx].dataUrl) {
+          gifThreshold = clamped;
+          if (thresholdSlider) thresholdSlider.value = String(clamped);
+          if (thresholdLabel) thresholdLabel.textContent = String(clamped);
+          preparedGifFrames = await extractFramesFromSource(
+            savedGifRecords[idx].dataUrl,
+            savedGifRecords[idx].mimeType,
+            clamped
+          );
+          customPreviewFrameIdx = 0;
+          updateCustomGifControls();
+        }
+        showFeedback(`Saved threshold ${clamped} for "${savedGifRecords[idx].name}".`, 'info');
+      } catch (err) {
+        showFeedback(`Failed to save threshold: ${err.message}`, 'error');
+      }
+    }
+
+    async function loadSavedGifById(id) {
+      const rec = savedGifRecords.find((r) => r.id === id);
+      if (!rec) return;
+
+      try {
+        gifThreshold = typeof rec.threshold === 'number' ? rec.threshold : 135;
+        if (thresholdSlider) thresholdSlider.value = String(gifThreshold);
+        if (thresholdLabel) thresholdLabel.textContent = String(gifThreshold);
+
+        selectedGifFile = { name: rec.name };
+        selectedGifDataUrl = rec.dataUrl;
+        selectedGifType = rec.mimeType || 'image/gif';
+        if (gifFileName) gifFileName.textContent = rec.name;
+
+        preparedGifFrames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, gifThreshold);
+        isCustomLoopPlaying = false;
+        isCustomGifPlaying = preparedGifFrames.length > 0;
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        updateCustomGifControls();
+        updateActiveButtonUI();
+        showFeedback(
+          `Loaded "${rec.name}" (${preparedGifFrames.length} frame(s), threshold ${gifThreshold}).`,
+          'success'
+        );
+      } catch (err) {
+        showFeedback(`Failed to load saved GIF: ${err.message}`, 'error');
+      }
+    }
+
+    async function deleteSavedGifById(id) {
+      const rec = savedGifRecords.find((r) => r.id === id);
+      if (!rec) return;
+
+      try {
+        await dbDeleteSavedGif(id);
+        savedGifRecords = savedGifRecords.filter((r) => r.id !== id);
+        customGifLoopIds = customGifLoopIds.filter((loopId) => loopId !== id);
+        persistCustomLoopIds();
+
+        if (customGifLoopIds.length === 0) {
+          isCustomLoopPlaying = false;
+        }
+        if (selectedGifDataUrl === rec.dataUrl) {
+          selectedGifFile = null;
+          selectedGifDataUrl = null;
+          preparedGifFrames = [];
+          isCustomGifPlaying = false;
+          if (gifFileName) gifFileName.textContent = 'Choose .gif, .png, or .jpg...';
+        }
+
+        renderSavedGifsAndLoopUI();
+        updateActiveButtonUI();
+        showFeedback(`Deleted "${rec.name}" from saved GIFs.`, 'info');
+      } catch (err) {
+        showFeedback(`Failed to delete GIF: ${err.message}`, 'error');
+      }
+    }
+
+    function addSavedGifToLoop(id) {
+      const rec = savedGifRecords.find((r) => r.id === id);
+      if (!rec) return;
+      customGifLoopIds.push(id);
+      persistCustomLoopIds();
+      renderSavedGifsAndLoopUI();
+      showFeedback(`Added "${rec.name}" to custom loop (${customGifLoopIds.length} total).`, 'info');
+    }
+
+    function removeLoopSlotAt(index) {
+      if (index < 0 || index >= customGifLoopIds.length) return;
+      customGifLoopIds.splice(index, 1);
+      persistCustomLoopIds();
+      if (customGifLoopIds.length === 0) {
+        isCustomLoopPlaying = false;
+      } else {
+        loopSlotIdx = loopSlotIdx % customGifLoopIds.length;
+        loopFrameIdx = 0;
+      }
+      renderSavedGifsAndLoopUI();
+      updateActiveButtonUI();
+    }
+
+    function clearCustomGifLoop() {
+      customGifLoopIds = [];
+      isCustomLoopPlaying = false;
+      loopSlotIdx = 0;
+      loopFrameIdx = 0;
+      persistCustomLoopIds();
+      renderSavedGifsAndLoopUI();
+      updateActiveButtonUI();
+      showFeedback('Cleared custom GIF loop.', 'info');
+    }
+
+    async function buildFramesForCustomLoop() {
+      const byId = new Map(savedGifRecords.map((r) => [r.id, r]));
+      const combined = [];
+
+      for (const gifId of customGifLoopIds) {
+        if (combined.length >= MAX_UPLOAD_FRAMES) break;
+        const rec = byId.get(gifId);
+        if (!rec) continue;
+        const t = typeof rec.threshold === 'number' ? rec.threshold : 135;
+        const frames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, t);
+        for (const f of frames) {
+          if (combined.length >= MAX_UPLOAD_FRAMES) break;
+          combined.push(f);
+        }
+      }
+
+      return combined;
+    }
+
+    async function toggleCustomGifLoopPlayback() {
+      if (customGifLoopIds.length === 0) return;
+
+      if (!isCustomLoopPlaying) {
+        try {
+          const loopFrames = await buildFramesForCustomLoop();
+          if (loopFrames.length === 0) {
+            showFeedback('No frames available in custom loop.', 'error');
+            return;
+          }
+          preparedGifFrames = loopFrames;
+          isCustomGifPlaying = false;
+          isCustomLoopPlaying = true;
+          isChargerPlugged = false;
+          customPreviewFrameIdx = 0;
+          lastCustomPreviewAdvance = performance.now();
+          updateCustomGifControls();
+          updateActiveButtonUI();
+          showFeedback(`Playing custom loop (${preparedGifFrames.length} frame(s)).`, 'success');
+        } catch (err) {
+          showFeedback(`Failed to start custom loop: ${err.message}`, 'error');
+        }
+      } else {
+        isCustomLoopPlaying = false;
+        updateCustomGifControls();
+        updateActiveButtonUI();
+        showFeedback('Stopped custom GIF loop.', 'info');
+      }
+    }
+
+    async function uploadCustomLoopToMochi() {
+      if (customGifLoopIds.length === 0) return;
+      try {
+        const loopFrames = await buildFramesForCustomLoop();
+        if (loopFrames.length === 0) return;
+        preparedGifFrames = loopFrames;
+        isCustomLoopPlaying = true;
+        isCustomGifPlaying = false;
+        updateCustomGifControls();
+        await uploadSelectedGifToMochi();
+      } catch (err) {
+        showFeedback(`Failed to prepare loop for upload: ${err.message}`, 'error');
+      }
     }
 
     async function handleGifFileSelected(event) {
@@ -1227,24 +1800,30 @@
       if (!file) return;
 
       selectedGifFile = file;
+      selectedGifType = file.type || 'image/gif';
       if (gifFileName) {
         gifFileName.textContent = file.name;
       }
 
       try {
-        preparedGifFrames = await extractFramesFromFile(file, gifThreshold);
+        selectedGifDataUrl = await readFileAsDataUrl(file);
+        preparedGifFrames = await extractFramesFromSource(file, selectedGifType, gifThreshold);
+        isCustomLoopPlaying = false;
         customPreviewFrameIdx = 0;
         lastCustomPreviewAdvance = performance.now();
         isCustomGifPlaying = preparedGifFrames.length > 0;
         updateCustomGifControls();
+        updateActiveButtonUI();
         showFeedback(
           `Prepared ${preparedGifFrames.length} frame(s) from "${file.name}" (max ${MAX_UPLOAD_FRAMES} frames for ESP32-C3 RAM).`,
           'success'
         );
       } catch (err) {
         preparedGifFrames = [];
+        selectedGifDataUrl = null;
         isCustomGifPlaying = false;
         updateCustomGifControls();
+        updateActiveButtonUI();
         showFeedback(`GIF conversion error: ${err.message}`, 'error');
       }
     }
@@ -1255,7 +1834,8 @@
         thresholdLabel.textContent = String(gifThreshold);
       }
       if (selectedGifFile) {
-        preparedGifFrames = await extractFramesFromFile(selectedGifFile, gifThreshold);
+        const src = selectedGifDataUrl || selectedGifFile;
+        preparedGifFrames = await extractFramesFromSource(src, selectedGifType, gifThreshold);
         customPreviewFrameIdx = 0;
         updateCustomGifControls();
       }
@@ -1290,6 +1870,7 @@
         customPreviewFrameIdx = 0;
         lastCustomPreviewAdvance = performance.now();
         updateCustomGifControls();
+        updateActiveButtonUI();
         showFeedback(
           'Not connected over BLE — playing your converted GIF in the live preview. Connect Keychain to flash to ESP32-C3!',
           'info'
@@ -1343,15 +1924,20 @@
       } finally {
         isUploadingGif = false;
         updateCustomGifControls();
+        updateActiveButtonUI();
       }
     }
 
     async function toggleCustomGifPlayback() {
       if (preparedGifFrames.length === 0) return;
       isCustomGifPlaying = !isCustomGifPlaying;
+      if (isCustomGifPlaying) {
+        isCustomLoopPlaying = false;
+      }
       customPreviewFrameIdx = 0;
       lastCustomPreviewAdvance = performance.now();
       updateCustomGifControls();
+      updateActiveButtonUI();
 
       if (isConnected && bleCharacteristic) {
         await writeTextCommand(`GPLAY:${isCustomGifPlaying ? 1 : 0}`);
@@ -1365,19 +1951,39 @@
     async function clearCustomGifEverywhere() {
       preparedGifFrames = [];
       selectedGifFile = null;
+      selectedGifDataUrl = null;
       isCustomGifPlaying = false;
+      isCustomLoopPlaying = false;
       customPreviewFrameIdx = 0;
       if (gifFileName) gifFileName.textContent = 'Choose .gif, .png, or .jpg...';
       if (gifFileInput) gifFileInput.value = '';
       if (gifUploadProgressWrap) gifUploadProgressWrap.classList.add('hidden');
       if (gifUploadProgressBar) gifUploadProgressBar.style.width = '0%';
       updateCustomGifControls();
+      updateActiveButtonUI();
 
       if (isConnected && bleCharacteristic) {
         await writeTextCommand('GCLEAR');
       }
       showFeedback('Cleared custom GIF frames.', 'info');
     }
+
+    window.selectCommand = selectCommand;
+    window.toggleChargerSimulation = toggleChargerSimulation;
+    window.toggleMouthPreview = toggleMouthPreview;
+    window.handleSpeedInput = handleSpeedInput;
+    window.handleSpeedCommit = handleSpeedCommit;
+    window.handleConnectClick = handleConnectClick;
+    window.handleDisconnectClick = handleDisconnectClick;
+    window.handleGifFileSelected = handleGifFileSelected;
+    window.handleThresholdChange = handleThresholdChange;
+    window.uploadSelectedGifToMochi = uploadSelectedGifToMochi;
+    window.toggleCustomGifPlayback = toggleCustomGifPlayback;
+    window.clearCustomGifEverywhere = clearCustomGifEverywhere;
+    window.saveCurrentGifToLibrary = saveCurrentGifToLibrary;
+    window.toggleCustomGifLoopPlayback = toggleCustomGifLoopPlayback;
+    window.uploadCustomLoopToMochi = uploadCustomLoopToMochi;
+    window.clearCustomGifLoop = clearCustomGifLoop;
 
     // =========================================================================
     // Live 128x64 OLED Eye Animation Engine (No Inner Pupils / Dots)
@@ -1985,7 +2591,7 @@
         ctx.fillStyle = SCREEN_BG_COLOR;
         ctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
 
-        if (isCustomGifPlaying && preparedGifFrames.length > 0) {
+        if ((isCustomGifPlaying || isCustomLoopPlaying) && preparedGifFrames.length > 0) {
           const frameObj = preparedGifFrames[customPreviewFrameIdx % preparedGifFrames.length];
           const stepDelay = Math.max(25, (frameObj.delayMs || 120) / animSpeed);
           if (now - lastCustomPreviewAdvance >= stepDelay) {
@@ -2140,6 +2746,7 @@
     updateBatteryUI();
     updateActiveButtonUI();
     updateCustomGifControls();
+    initPersistentGifLibrary();
     configurePreviewForCommand('0');
     requestAnimationFrame(renderPreviewFrame);
   </script>
