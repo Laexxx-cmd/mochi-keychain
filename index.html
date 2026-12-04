@@ -31,6 +31,7 @@
     };
   </script>
   <style>
+    /* Base page styling and touch ergonomics */
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       background-color: #090b10;
@@ -38,7 +39,7 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* Dark bezel for the 128x64 monochrome OLED preview frame */
+    /* Dark phosphor OLED bezel */
     .oled-screen {
       background: radial-gradient(circle at 50% 45%, #121826 0%, #07090e 85%);
       box-shadow:
@@ -46,6 +47,7 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
+    /* Inverted light-paper monochrome bezel */
     .oled-screen.inverted {
       background: radial-gradient(circle at 50% 45%, #ffffff 0%, #dbeafe 85%);
       box-shadow:
@@ -61,12 +63,13 @@
       filter: drop-shadow(0 0 6px rgba(15, 23, 42, 0.25));
     }
 
-    /* Responsive 128x64 monochrome OLED canvas sizing */
+    /* Fixed 128x64 logical resolution scaled crisply inside responsive container */
     #mochiCanvas {
       display: block;
-      width: 256px;
-      height: 128px;
-      max-width: 100%;
+      width: 100%;
+      max-width: 320px;
+      aspect-ratio: 128 / 64;
+      height: auto;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
     }
@@ -75,7 +78,7 @@
 <body class="min-h-screen bg-oled-bg text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-200">
   <main class="mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-4 py-6 sm:px-6 sm:py-8">
     <div class="space-y-5">
-      <!-- Top Header & Status Badges -->
+      <!-- Header & Connection / Battery Status -->
       <header class="flex items-center justify-between gap-2">
         <div>
           <p class="text-xs font-medium uppercase tracking-wider text-blue-400">ESP32-C3 BLE</p>
@@ -93,7 +96,6 @@
             <span id="statusText">Disconnected</span>
           </div>
 
-          <!-- Battery Indicator Badge -->
           <div
             id="batteryBadge"
             role="status"
@@ -113,7 +115,7 @@
         </div>
       </header>
 
-      <!-- Live 128x64 Monochrome OLED Preview -->
+      <!-- Live 128x64 OLED Preview Card -->
       <section
         aria-label="Live OLED Preview"
         class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
@@ -163,15 +165,15 @@
         >
           <canvas
             id="mochiCanvas"
-            width="256"
-            height="128"
+            width="128"
+            height="64"
             class="oled-glow"
             role="img"
             aria-label="Animated Mochi eyes on a 128 by 64 monochrome OLED screen"
           ></canvas>
         </div>
 
-        <!-- Animation Speed Control -->
+        <!-- Animation Speed Slider -->
         <div class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-oled-border bg-oled-elevated/50 px-3 py-2">
           <label for="speedSlider" class="text-xs font-medium text-slate-300">
             Animation Speed
@@ -202,7 +204,7 @@
         </p>
       </section>
 
-      <!-- Connection Controls -->
+      <!-- BLE Connection Controls -->
       <section aria-label="Bluetooth Connection" class="flex gap-2.5">
         <button
           id="connectBtn"
@@ -224,7 +226,6 @@
         </button>
       </section>
 
-      <!-- Scan Fallback Option if Prefix Filter Hides the Board -->
       <label class="flex cursor-pointer items-center justify-between rounded-xl border border-oled-border bg-oled-card/70 px-3.5 py-2 text-xs text-slate-300">
         <span>Show all nearby BLE devices if MochiKeychain isn't listed</span>
         <input
@@ -234,7 +235,7 @@
         />
       </label>
 
-      <!-- Custom GIF / Image Uploader Card -->
+      <!-- Custom GIF / Image Uploader & Sequential Loop Builder -->
       <section
         aria-label="Custom GIF Uploader"
         class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
@@ -328,7 +329,7 @@
             <p id="gifUploadProgressText" class="text-[11px] text-slate-400"></p>
           </div>
 
-          <!-- Saved GIFs Library, Per-GIF Brightness Threshold & Custom Sequential Loop Builder -->
+          <!-- Saved GIFs & Sequential Loop Controls -->
           <div class="space-y-2.5 rounded-xl border border-oled-border bg-oled-elevated/40 p-3 text-xs">
             <div class="flex items-center justify-between gap-2">
               <span class="font-semibold text-slate-200">Saved GIFs</span>
@@ -397,7 +398,7 @@
         </div>
       </section>
 
-      <!-- Animation / Mood Buttons -->
+      <!-- Mood & Animation Command Buttons -->
       <section
         aria-label="Animation Controls"
         class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
@@ -408,12 +409,7 @@
         </div>
 
         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <button
-            id="cmd-0"
-            type="button"
-            onclick="selectCommand('0')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-blue-500/50 bg-blue-500/15 p-3.5 text-left transition hover:bg-blue-500/25 active:scale-[0.99]"
-          >
+          <button id="cmd-0" type="button" onclick="selectCommand('0')" class="cmd-btn group flex items-center justify-between rounded-xl border border-blue-500/50 bg-blue-500/15 p-3.5 text-left transition hover:bg-blue-500/25 active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-blue-200">Auto Random Loop</div>
               <div class="text-xs text-blue-300/80">Cycles moods automatically</div>
@@ -421,12 +417,7 @@
             <span class="rounded-md bg-blue-500/20 px-2 py-1 font-mono text-xs font-semibold text-blue-200">0</span>
           </button>
 
-          <button
-            id="cmd-1"
-            type="button"
-            onclick="selectCommand('1')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-1" type="button" onclick="selectCommand('1')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Look &amp; Blink</div>
               <div class="text-xs text-slate-400">Curious glance &amp; blink</div>
@@ -434,12 +425,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">1</span>
           </button>
 
-          <button
-            id="cmd-2"
-            type="button"
-            onclick="selectCommand('2')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-2" type="button" onclick="selectCommand('2')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Happy (^ ^)</div>
               <div class="text-xs text-slate-400">Cheerful curved eyes</div>
@@ -447,12 +433,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">2</span>
           </button>
 
-          <button
-            id="cmd-3"
-            type="button"
-            onclick="selectCommand('3')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-3" type="button" onclick="selectCommand('3')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Wink</div>
               <div class="text-xs text-slate-400">Playful one-eye wink</div>
@@ -460,12 +441,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">3</span>
           </button>
 
-          <button
-            id="cmd-4"
-            type="button"
-            onclick="selectCommand('4')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-4" type="button" onclick="selectCommand('4')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Sleepy</div>
               <div class="text-xs text-slate-400">Low-energy droopy eyes</div>
@@ -473,12 +449,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">4</span>
           </button>
 
-          <button
-            id="cmd-5"
-            type="button"
-            onclick="selectCommand('5')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-5" type="button" onclick="selectCommand('5')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Dizzy</div>
               <div class="text-xs text-slate-400">Swirling spiral wobble</div>
@@ -486,12 +457,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">5</span>
           </button>
 
-          <button
-            id="cmd-6"
-            type="button"
-            onclick="selectCommand('6')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-6" type="button" onclick="selectCommand('6')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Angry</div>
               <div class="text-xs text-slate-400">Furrowed brows &amp; glare</div>
@@ -499,12 +465,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">6</span>
           </button>
 
-          <button
-            id="cmd-8"
-            type="button"
-            onclick="selectCommand('8')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-8" type="button" onclick="selectCommand('8')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">TV Bounce</div>
               <div class="text-xs text-slate-400">Old-TV corner ricochet</div>
@@ -512,12 +473,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">8</span>
           </button>
 
-          <button
-            id="cmd-9"
-            type="button"
-            onclick="selectCommand('9')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-9" type="button" onclick="selectCommand('9')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Confused</div>
               <div class="text-xs text-slate-400">Lopsided eyes &amp; "?"</div>
@@ -525,12 +481,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">9</span>
           </button>
 
-          <button
-            id="cmd-A"
-            type="button"
-            onclick="selectCommand('A')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-A" type="button" onclick="selectCommand('A')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Love</div>
               <div class="text-xs text-slate-400">Pulsing heart eyes</div>
@@ -538,12 +489,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">A</span>
           </button>
 
-          <button
-            id="cmd-B"
-            type="button"
-            onclick="selectCommand('B')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-B" type="button" onclick="selectCommand('B')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Surprised</div>
               <div class="text-xs text-slate-400">Wide-eyed shock &amp; "!"</div>
@@ -551,12 +497,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">B</span>
           </button>
 
-          <button
-            id="cmd-C"
-            type="button"
-            onclick="selectCommand('C')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-C" type="button" onclick="selectCommand('C')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Excited</div>
               <div class="text-xs text-slate-400">Bouncy sparkle &amp; grin</div>
@@ -564,12 +505,7 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">C</span>
           </button>
 
-          <button
-            id="cmd-D"
-            type="button"
-            onclick="selectCommand('D')"
-            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
-          >
+          <button id="cmd-D" type="button" onclick="selectCommand('D')" class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]">
             <div>
               <div class="text-sm font-semibold text-slate-100">Charging Blush</div>
               <div class="text-xs text-slate-400">Normal → blush &amp; squiggly mouth</div>
@@ -579,7 +515,6 @@
         </div>
       </section>
 
-      <!-- Feedback / Error Banner (no alert() or confirm()) -->
       <div
         id="feedbackBox"
         role="alert"
@@ -587,7 +522,6 @@
       ></div>
     </div>
 
-    <!-- Footer Hint -->
     <footer class="mt-6 text-center text-[11px] leading-relaxed text-slate-500">
       Web Bluetooth requires HTTPS or localhost in Chrome/Edge (Android &amp; Desktop).
     </footer>
@@ -595,7 +529,7 @@
 
   <script>
     // =========================================================================
-    // BLE Configuration & State
+    // Constants & BLE State
     // =========================================================================
     const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
     const CHARACTERISTIC_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
@@ -604,11 +538,12 @@
     const BATTERY_LEVEL_CHAR_UUID = 'battery_level';
     const NAME_PREFIX = 'MochiKeychain';
 
-    // Logical OLED resolution (128x64 monochrome)
     const OLED_WIDTH = 128;
     const OLED_HEIGHT = 64;
     const PHOSPHOR_COLOR = '#e8f4ff';
     const SCREEN_BG_COLOR = '#07090e';
+    const MAX_UPLOAD_FRAMES = 12;
+    const BLE_CHUNK_BYTES = 180;
 
     const COMMAND_META = {
       '0': { label: 'Auto Random Loop', short: 'Auto Random' },
@@ -643,7 +578,7 @@
     let lastHwSyncTs = 0;
 
     // =========================================================================
-    // Mochi Live Preview Animation State (128x64 logical coordinates)
+    // Preview Animation & Loop State
     // =========================================================================
     let previewMood = '1';
     let previewLookX = 0;
@@ -659,25 +594,19 @@
     let nextBlinkAt = 0;
     let lastFrameTime = 0;
 
-    // Old-TV / DVD screensaver bounce state
     let bounceX = 64;
     let bounceY = 32;
     let bounceVx = 0.68;
     let bounceVy = 0.46;
     let bounceHappyUntil = 0;
 
-    // Interactive Love ('A') mouth state
     let loveBurstUntil = 0;
     let loveTapCount = 0;
     let lovePointerX = 0;
 
-    // Plug-in / Charging Blush ('D') state
     let isChargerPlugged = false;
     let chargeStartedAt = 0;
 
-    // Custom GIF upload & live preview state
-    const MAX_UPLOAD_FRAMES = 12;
-    const BLE_CHUNK_BYTES = 180;
     let selectedGifFile = null;
     let selectedGifDataUrl = null;
     let selectedGifType = 'image/gif';
@@ -688,7 +617,6 @@
     let lastCustomPreviewAdvance = 0;
     let isUploadingGif = false;
 
-    // Persistent GIF Library & Sequential Loop State
     const GIF_DB_NAME = 'MochiKeychainGifDB';
     const GIF_DB_VERSION = 1;
     const GIF_STORE_NAME = 'saved_gifs';
@@ -704,7 +632,7 @@
     let lastLoopFrameAdvance = 0;
 
     // =========================================================================
-    // DOM References
+    // DOM & Offscreen 128x64 Buffers
     // =========================================================================
     const oledFrame = document.getElementById('oledFrame');
     const invertBtn = document.getElementById('invertBtn');
@@ -724,7 +652,19 @@
     const speedValueLabel = document.getElementById('speedValueLabel');
     const feedbackBox = document.getElementById('feedbackBox');
     const mochiCanvas = document.getElementById('mochiCanvas');
-    const ctx = mochiCanvas ? mochiCanvas.getContext('2d') : null;
+    const displayCtx = mochiCanvas ? mochiCanvas.getContext('2d') : null;
+
+    // Dedicated 128x64 offscreen canvas so drawing & inversion never clip or reset scaling
+    const oledBuffer = document.createElement('canvas');
+    oledBuffer.width = OLED_WIDTH;
+    oledBuffer.height = OLED_HEIGHT;
+    const ctx = oledBuffer.getContext('2d');
+
+    const invertBuffer = document.createElement('canvas');
+    invertBuffer.width = OLED_WIDTH;
+    invertBuffer.height = OLED_HEIGHT;
+    const invCtx = invertBuffer.getContext('2d');
+
     const gifFileInput = document.getElementById('gifFileInput');
     const gifFileName = document.getElementById('gifFileName');
     const customGifBadge = document.getElementById('customGifBadge');
@@ -746,20 +686,17 @@
     const clearCustomLoopBtn = document.getElementById('clearCustomLoopBtn');
 
     // =========================================================================
-    // UI & Canvas Sizing Helpers
+    // UI & State Helpers
     // =========================================================================
     function showFeedback(message, tone = 'info') {
       if (!feedbackBox) return;
-
       if (!message) {
         feedbackBox.classList.add('hidden');
         feedbackBox.textContent = '';
         return;
       }
-
       feedbackBox.classList.remove('hidden');
       feedbackBox.className = 'rounded-xl border px-3.5 py-2.5 text-xs transition';
-
       if (tone === 'error') {
         feedbackBox.classList.add('border-rose-500/40', 'bg-rose-500/10', 'text-rose-200');
       } else if (tone === 'success') {
@@ -767,41 +704,15 @@
       } else {
         feedbackBox.classList.add('border-amber-500/30', 'bg-amber-500/10', 'text-amber-200');
       }
-
       feedbackBox.textContent = message;
     }
 
-    function resizeMochiCanvas() {
-      if (!mochiCanvas || !ctx || !oledFrame) return;
-
-      try {
-        const rect = oledFrame.getBoundingClientRect();
-        const availW = Math.max(128, (rect.width || 320) - 16);
-        const availH = Math.max(64, (rect.height || 144) - 16);
-        const aspect = OLED_WIDTH / OLED_HEIGHT;
-
-        let cssW = Math.min(availW, 320);
-        let cssH = cssW / aspect;
-        if (cssH > availH) {
-          cssH = availH;
-          cssW = cssH * aspect;
-        }
-
-        const targetCssW = Math.max(128, Math.round(cssW));
-        const targetCssH = Math.max(64, Math.round(cssH));
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-        mochiCanvas.style.width = `${targetCssW}px`;
-        mochiCanvas.style.height = `${targetCssH}px`;
-        mochiCanvas.width = Math.max(OLED_WIDTH, Math.round(OLED_WIDTH * dpr));
-        mochiCanvas.height = Math.max(OLED_HEIGHT, Math.round(OLED_HEIGHT * dpr));
-
-        ctx.setTransform(1, 0, 0, 1, 0, 0);
-        ctx.scale(mochiCanvas.width / OLED_WIDTH, mochiCanvas.height / OLED_HEIGHT);
-        ctx.imageSmoothingEnabled = false;
-      } catch (_err) {
-        // Ignore restricted canvas errors
-      }
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
     function syncInvertVisuals() {
@@ -811,13 +722,9 @@
       if (invertBtn) {
         invertBtn.setAttribute('aria-pressed', String(invertColors));
         invertBtn.textContent = invertColors ? 'Invert: On' : 'Invert: Off';
-        if (invertColors) {
-          invertBtn.className =
-            'shrink-0 rounded-lg border border-amber-400/60 bg-amber-400/20 px-2.5 py-1 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/30 active:scale-[0.98]';
-        } else {
-          invertBtn.className =
-            'shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.98]';
-        }
+        invertBtn.className = invertColors
+          ? 'shrink-0 rounded-lg border border-amber-400/60 bg-amber-400/20 px-2.5 py-1 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/30 active:scale-[0.98]'
+          : 'shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.98]';
       }
     }
 
@@ -850,10 +757,29 @@
       return bleWriteQueue;
     }
 
+    async function writeTextCommand(str) {
+      if (!isConnected || !bleCharacteristic) return false;
+      return enqueueBlePacket(new TextEncoder().encode(str));
+    }
+
+    async function writeBinaryChunk(uint8Arr) {
+      if (!isConnected || !bleCharacteristic) return false;
+      return enqueueBlePacket(uint8Arr);
+    }
+
+    async function writeCommandByte(cmd) {
+      if (!isConnected || !bleCharacteristic) return false;
+      try {
+        return await enqueueBlePacket(new TextEncoder().encode(String(cmd)));
+      } catch (err) {
+        showFeedback(`Failed to send "${cmd}": ${err.message}`, 'error');
+        return false;
+      }
+    }
+
     async function toggleInvertColors() {
       invertColors = !invertColors;
       syncInvertVisuals();
-
       if (isConnected && bleCharacteristic) {
         const sent = await writeTextCommand(`INV:${invertColors ? 1 : 0}`);
         if (sent) {
@@ -865,14 +791,6 @@
       } else {
         showFeedback(`Color inversion ${invertColors ? 'enabled' : 'disabled'} in preview.`, 'info');
       }
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
     }
 
     function updateBatteryUI() {
@@ -919,18 +837,15 @@
       batteryLevel = null;
       updateBatteryUI();
       if (!server) return;
-
       try {
         const batService = await server.getPrimaryService(BATTERY_SERVICE_UUID);
         const batChar = await batService.getCharacteristic(BATTERY_LEVEL_CHAR_UUID);
         batteryCharacteristic = batChar;
-
         const initialValue = await batChar.readValue();
         if (initialValue && initialValue.byteLength > 0) {
           batteryLevel = initialValue.getUint8(0);
           updateBatteryUI();
         }
-
         if (batChar.properties && batChar.properties.notify) {
           batChar.addEventListener('characteristicvaluechanged', handleBatteryNotification);
           await batChar.startNotifications();
@@ -1020,13 +935,9 @@
 
       document.querySelectorAll('.cmd-btn').forEach((btn) => {
         const isMatch = btn.id === `cmd-${selectedCmd}`;
-        if (isMatch) {
-          btn.className =
-            'cmd-btn group flex items-center justify-between rounded-xl border border-blue-500/50 bg-blue-500/15 p-3.5 text-left transition hover:bg-blue-500/25 active:scale-[0.99]';
-        } else {
-          btn.className =
-            'cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]';
-        }
+        btn.className = isMatch
+          ? 'cmd-btn group flex items-center justify-between rounded-xl border border-blue-500/50 bg-blue-500/15 p-3.5 text-left transition hover:bg-blue-500/25 active:scale-[0.99]'
+          : 'cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]';
       });
     }
 
@@ -1040,15 +951,11 @@
         previewLookY = 0;
         previewTargetY = 0;
         previewBlinkStep = 0;
-        if (isConnected && bleCharacteristic) {
-          await writeCommandByte('D');
-        }
-        showFeedback('Charger plugged in: transitioning from normal face to blush + squiggly mouth!', 'success');
+        if (isConnected && bleCharacteristic) await writeCommandByte('D');
+        showFeedback('Charger plugged in: blush + squiggly mouth active.', 'success');
       } else {
         configurePreviewForCommand(selectedCmd);
-        if (isConnected && bleCharacteristic) {
-          await writeCommandByte(selectedCmd);
-        }
+        if (isConnected && bleCharacteristic) await writeCommandByte(selectedCmd);
         showFeedback(`Charger unplugged: returned to ${COMMAND_META[selectedCmd].short}.`, 'info');
       }
       renderSavedGifsAndLoopUI();
@@ -1064,9 +971,7 @@
 
     function handleSpeedInput(val) {
       const sp = applySpeedValue(val);
-      if (speedCommitTimer) {
-        clearTimeout(speedCommitTimer);
-      }
+      if (speedCommitTimer) clearTimeout(speedCommitTimer);
       if (isConnected && bleCharacteristic) {
         speedCommitTimer = setTimeout(() => {
           writeTextCommand(`S${sp.toFixed(2)}`);
@@ -1091,7 +996,7 @@
     }
 
     // =========================================================================
-    // Web Bluetooth Handlers
+    // Web Bluetooth Sync
     // =========================================================================
     function handleHardwareNotify(event) {
       const val = event && event.target && event.target.value;
@@ -1118,9 +1023,7 @@
         }
       } else if (tag === 'SPD' || tag === 'SPEED' || tag === 'S') {
         const sp = parseFloat(parts[1]);
-        if (!Number.isNaN(sp)) {
-          applySpeedValue(sp);
-        }
+        if (!Number.isNaN(sp)) applySpeedValue(sp);
       } else if (tag === 'CHG' || tag === 'CHARGING') {
         const chg = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
         isChargerPlugged = chg;
@@ -1161,9 +1064,7 @@
         }
         if (parts[2] !== undefined) {
           const sp = parseFloat(parts[2]);
-          if (!Number.isNaN(sp)) {
-            applySpeedValue(sp);
-          }
+          if (!Number.isNaN(sp)) applySpeedValue(sp);
         }
         if (parts[3] !== undefined) {
           isChargerPlugged = parts[3] === '1' || parts[3].toLowerCase() === 'true';
@@ -1206,7 +1107,7 @@
         }
         await writeTextCommand('SYNC?');
       } catch (_err) {
-        // Optional RX characteristic if firmware only exposes TX write characteristic
+        // Optional RX characteristic
       }
     }
 
@@ -1232,10 +1133,9 @@
 
     async function handleConnectClick() {
       showFeedback('');
-
       if (!navigator.bluetooth) {
         showFeedback(
-          'Web Bluetooth is not supported in this browser. Use Chrome or Edge on Android/Desktop over HTTPS or localhost (not file://).',
+          'Web Bluetooth is not supported in this browser. Use Chrome or Edge on Android/Desktop over HTTPS or localhost.',
           'error'
         );
         return;
@@ -1245,40 +1145,25 @@
         try {
           const btAvailable = await navigator.bluetooth.getAvailability();
           if (!btAvailable) {
-            showFeedback(
-              'Computer/phone Bluetooth adapter reports unavailable or turned off. Enable Bluetooth in system settings and try again.',
-              'error'
-            );
+            showFeedback('Bluetooth adapter reports unavailable or turned off.', 'error');
             return;
           }
-        } catch (_availErr) {
-          // Proceed with requestDevice if getAvailability is restricted
-        }
+        } catch (_availErr) {}
       }
 
       try {
         isConnecting = true;
         updateConnectionUI();
-
         if (bleDevice) {
           bleDevice.removeEventListener('gattserverdisconnected', onDeviceDisconnected);
         }
 
         const allowAllDevices = Boolean(scanAllBleToggle && scanAllBleToggle.checked);
         const requestOptions = allowAllDevices
-          ? {
-              acceptAllDevices: true,
-              optionalServices: [SERVICE_UUID, BATTERY_SERVICE_UUID],
-            }
-          : {
-              filters: [
-                { namePrefix: NAME_PREFIX },
-              ],
-              optionalServices: [SERVICE_UUID, BATTERY_SERVICE_UUID],
-            };
+          ? { acceptAllDevices: true, optionalServices: [SERVICE_UUID, BATTERY_SERVICE_UUID] }
+          : { filters: [{ namePrefix: NAME_PREFIX }], optionalServices: [SERVICE_UUID, BATTERY_SERVICE_UUID] };
 
         const device = await navigator.bluetooth.requestDevice(requestOptions);
-
         bleDevice = device;
         bleDevice.addEventListener('gattserverdisconnected', onDeviceDisconnected);
 
@@ -1292,9 +1177,7 @@
         await setupHardwareStateSync(service);
         await setupBatteryMonitor(server);
 
-        if (hwSyncedMode === null) {
-          await writeCommandByte(selectedCmd);
-        }
+        if (hwSyncedMode === null) await writeCommandByte(selectedCmd);
         await writeTextCommand(`S${animSpeed.toFixed(2)}`);
         await writeTextCommand(`INV:${invertColors ? 1 : 0}`);
 
@@ -1304,23 +1187,11 @@
         isConnecting = false;
         bleCharacteristic = null;
         updateConnectionUI();
-
         const errMsg = err && err.message ? err.message : 'Unknown error';
         if (err && err.name === 'NotFoundError') {
-          showFeedback(
-            `No "${NAME_PREFIX}" device picked or found. Check that ESP32-C3 is flashed & powered, or toggle "Show all nearby BLE devices" above.`,
-            'info'
-          );
+          showFeedback(`No "${NAME_PREFIX}" device picked or found.`, 'info');
         } else if (err && err.name === 'SecurityError') {
-          showFeedback(
-            'Bluetooth access blocked. Open via http://localhost or https:// (not file://) and allow Bluetooth permission in Chrome/Edge.',
-            'error'
-          );
-        } else if (err && err.name === 'NotSupportedError') {
-          showFeedback(
-            `GATT service not found on device (${errMsg}). Make sure the latest mochi_keychain.ino sketch is uploaded to the ESP32-C3.`,
-            'error'
-          );
+          showFeedback('Bluetooth access blocked. Open via http://localhost or https://.', 'error');
         } else {
           showFeedback(`Connection failed: ${errMsg}`, 'error');
         }
@@ -1335,36 +1206,7 @@
       } catch (err) {
         showFeedback(`Disconnect error: ${err.message}`, 'error');
       } finally {
-        isConnected = false;
-        isConnecting = false;
-        bleCharacteristic = null;
-        if (batteryCharacteristic) {
-          batteryCharacteristic.removeEventListener('characteristicvaluechanged', handleBatteryNotification);
-          batteryCharacteristic = null;
-        }
-        batteryLevel = null;
-        updateConnectionUI();
-        showFeedback('Disconnected from keychain.', 'info');
-      }
-    }
-
-    async function writeCommandByte(cmd) {
-      if (!isConnected || !bleCharacteristic) {
-        return false;
-      }
-
-      try {
-        const encoder = new TextEncoder();
-        const payload = encoder.encode(String(cmd));
-        if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
-          await bleCharacteristic.writeValueWithResponse(payload);
-        } else {
-          await bleCharacteristic.writeValue(payload);
-        }
-        return true;
-      } catch (err) {
-        showFeedback(`Failed to send "${cmd}": ${err.message}`, 'error');
-        return false;
+        onDeviceDisconnected();
       }
     }
 
@@ -1385,21 +1227,18 @@
           showFeedback(`Sent "${cmd}" (${COMMAND_META[cmd].short}) to ${bleDevice.name || NAME_PREFIX}.`, 'success');
         }
       } else {
-        showFeedback(
-          `Previewing "${COMMAND_META[cmd].short}". Connect via Bluetooth to send command "${cmd}" to hardware.`,
-          'info'
-        );
+        showFeedback(`Previewing "${COMMAND_META[cmd].short}".`, 'info');
       }
     }
 
     // =========================================================================
-    // Persistent Storage (IndexedDB for GIFs + localStorage for Loop)
+    // Storage & Custom GIF / Sequential Loop Engine
     // =========================================================================
     function openGifDatabase() {
       if (gifDbPromise) return gifDbPromise;
       gifDbPromise = new Promise((resolve, reject) => {
         if (!('indexedDB' in window)) {
-          reject(new Error('IndexedDB is unavailable in this browser.'));
+          reject(new Error('IndexedDB unavailable'));
           return;
         }
         const req = indexedDB.open(GIF_DB_NAME, GIF_DB_VERSION);
@@ -1410,7 +1249,7 @@
           }
         };
         req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error || new Error('Failed to open GIF storage.'));
+        req.onerror = () => reject(req.error || new Error('Failed to open GIF DB'));
       });
       return gifDbPromise;
     }
@@ -1419,14 +1258,13 @@
       const db = await openGifDatabase();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(GIF_STORE_NAME, 'readonly');
-        const store = tx.objectStore(GIF_STORE_NAME);
-        const req = store.getAll();
+        const req = tx.objectStore(GIF_STORE_NAME).getAll();
         req.onsuccess = () => {
           const rows = Array.isArray(req.result) ? req.result : [];
           rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
           resolve(rows);
         };
-        req.onerror = () => reject(req.error || new Error('Failed to read saved GIFs.'));
+        req.onerror = () => reject(req.error);
       });
     }
 
@@ -1434,10 +1272,9 @@
       const db = await openGifDatabase();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(GIF_STORE_NAME, 'readwrite');
-        const store = tx.objectStore(GIF_STORE_NAME);
-        const req = store.put(record);
+        const req = tx.objectStore(GIF_STORE_NAME).put(record);
         req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error || new Error('Failed to save GIF.'));
+        req.onerror = () => reject(req.error);
       });
     }
 
@@ -1445,10 +1282,9 @@
       const db = await openGifDatabase();
       return new Promise((resolve, reject) => {
         const tx = db.transaction(GIF_STORE_NAME, 'readwrite');
-        const store = tx.objectStore(GIF_STORE_NAME);
-        const req = store.delete(id);
+        const req = tx.objectStore(GIF_STORE_NAME).delete(id);
         req.onsuccess = () => resolve();
-        req.onerror = () => reject(req.error || new Error('Failed to delete GIF.'));
+        req.onerror = () => reject(req.error);
       });
     }
 
@@ -1461,9 +1297,7 @@
     function persistCustomLoopEntries() {
       try {
         localStorage.setItem(CUSTOM_LOOP_STORAGE_KEY, JSON.stringify(customGifLoopEntries));
-      } catch (_err) {
-        // Ignore storage quota errors
-      }
+      } catch (_err) {}
     }
 
     function loadPersistedCustomLoopEntries() {
@@ -1474,9 +1308,7 @@
         if (!Array.isArray(parsed)) return [];
         return parsed
           .map((item) => {
-            if (typeof item === 'string') {
-              return { id: item, durationSec: 3.0 };
-            }
+            if (typeof item === 'string') return { id: item, durationSec: 3.0 };
             if (item && typeof item.id === 'string') {
               return { id: item.id, durationSec: sanitizeLoopDuration(item.durationSec) };
             }
@@ -1492,28 +1324,21 @@
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => reject(new Error('Could not read file data.'));
+        reader.onerror = () => reject(new Error('Could not read file'));
         reader.readAsDataURL(file);
       });
     }
 
     function dataUrlToBlob(dataUrl) {
       const parts = dataUrl.split(',');
-      if (parts.length < 2) throw new Error('Invalid image data URL.');
       const mimeMatch = parts[0].match(/data:([^;]+);base64/);
       const mime = mimeMatch ? mimeMatch[1] : 'application/octet-stream';
       const binaryStr = atob(parts[1]);
-      const len = binaryStr.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binaryStr.charCodeAt(i);
-      }
+      const bytes = new Uint8Array(binaryStr.length);
+      for (let i = 0; i < binaryStr.length; i++) bytes[i] = binaryStr.charCodeAt(i);
       return new Blob([bytes], { type: mime });
     }
 
-    // =========================================================================
-    // Custom GIF / Image -> 128x64 Monochrome Frame Converter & BLE Streamer
-    // =========================================================================
     function updateCustomGifControls() {
       const hasFrames = preparedGifFrames.length > 0;
       const hasLoopItems = customGifLoopEntries.length > 0;
@@ -1523,46 +1348,20 @@
           ? `${preparedGifFrames.length} frame${preparedGifFrames.length === 1 ? '' : 's'}`
           : '0 frames';
       }
-      if (uploadGifBtn) {
-        uploadGifBtn.disabled = !hasFrames || isUploadingGif;
-      }
+      if (uploadGifBtn) uploadGifBtn.disabled = !hasFrames || isUploadingGif;
       if (toggleCustomGifBtn) {
         toggleCustomGifBtn.disabled = !hasFrames || isUploadingGif;
         toggleCustomGifBtn.textContent = isCustomGifPlaying ? 'Back to Faces' : 'Play GIF';
       }
-      if (clearCustomGifBtn) {
-        clearCustomGifBtn.disabled = !hasFrames || isUploadingGif;
-      }
-      if (saveCurrentGifBtn) {
-        saveCurrentGifBtn.disabled = !selectedGifDataUrl || !hasFrames || isUploadingGif;
-      }
-      if (customLoopCountBadge) {
-        customLoopCountBadge.textContent = `${customGifLoopEntries.length} in loop`;
-      }
+      if (clearCustomGifBtn) clearCustomGifBtn.disabled = !hasFrames || isUploadingGif;
+      if (saveCurrentGifBtn) saveCurrentGifBtn.disabled = !selectedGifDataUrl || !hasFrames || isUploadingGif;
+      if (customLoopCountBadge) customLoopCountBadge.textContent = `${customGifLoopEntries.length} in loop`;
       if (toggleCustomLoopBtn) {
         toggleCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
         toggleCustomLoopBtn.textContent = isCustomLoopPlaying ? 'Stop Loop' : 'Play Loop';
       }
-      if (uploadCustomLoopBtn) {
-        uploadCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
-      }
-      if (clearCustomLoopBtn) {
-        clearCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
-      }
-
-      if (activeModeLabel) {
-        if (isChargerPlugged) {
-          activeModeLabel.textContent = '⚡ Charging Blush';
-        } else if (isCustomLoopPlaying && hasLoopItems) {
-          const curEntry = customGifLoopEntries[loopSlotIdx % customGifLoopEntries.length];
-          activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${customGifLoopEntries.length} (${sanitizeLoopDuration(curEntry.durationSec).toFixed(1)}s)`;
-        } else if (isCustomGifPlaying && hasFrames) {
-          activeModeLabel.textContent = `Custom GIF (${preparedGifFrames.length}f)`;
-        } else {
-          const meta = COMMAND_META[selectedCmd] || COMMAND_META['0'];
-          activeModeLabel.textContent = meta.short;
-        }
-      }
+      if (uploadCustomLoopBtn) uploadCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
+      if (clearCustomLoopBtn) clearCustomLoopBtn.disabled = !hasLoopItems || isUploadingGif;
     }
 
     function rasterizeImageDataToMonochromeFrame(imageData, threshold) {
@@ -1584,7 +1383,6 @@
       const drawH = Math.max(1, Math.round(imageData.height * scale));
       const drawX = Math.floor((OLED_WIDTH - drawW) / 2);
       const drawY = Math.floor((OLED_HEIGHT - drawH) / 2);
-
       octx.drawImage(srcCanvas, drawX, drawY, drawW, drawH);
 
       const frameData = octx.getImageData(0, 0, OLED_WIDTH, OLED_HEIGHT).data;
@@ -1603,12 +1401,8 @@
           const idx = (y * OLED_WIDTH + x) * 4;
           const alpha = frameData[idx + 3];
           const lum = 0.299 * frameData[idx] + 0.587 * frameData[idx + 1] + 0.114 * frameData[idx + 2];
-          const pixelOn = alpha > 90 && lum >= threshold;
-
-          if (pixelOn) {
-            const byteIndex = y * 16 + (x >> 3);
-            const bitMask = 0x80 >> (x & 7);
-            bitmap[byteIndex] |= bitMask;
+          if (alpha > 90 && lum >= threshold) {
+            bitmap[y * 16 + (x >> 3)] |= 0x80 >> (x & 7);
             pctx.fillRect(x, y, 1, 1);
           }
         }
@@ -1625,10 +1419,7 @@
       if (typeof window.ImageDecoder !== 'undefined' && effectiveType === 'image/gif') {
         try {
           const arrayBuffer = isBlob ? await source.arrayBuffer() : await dataUrlToBlob(source).arrayBuffer();
-          const decoder = new window.ImageDecoder({
-            data: arrayBuffer,
-            type: effectiveType,
-          });
+          const decoder = new window.ImageDecoder({ data: arrayBuffer, type: effectiveType });
           await decoder.tracks.ready;
           const track = decoder.tracks.selectedTrack;
           const totalFrames = Math.min(MAX_UPLOAD_FRAMES, Math.max(1, track ? track.frameCount : 1));
@@ -1639,27 +1430,17 @@
             const tempCanvas = document.createElement('canvas');
             tempCanvas.width = vf.displayWidth || OLED_WIDTH;
             tempCanvas.height = vf.displayHeight || OLED_HEIGHT;
-            const tctx = tempCanvas.getContext('2d');
-            tctx.drawImage(vf, 0, 0, tempCanvas.width, tempCanvas.height);
-            const imgData = tctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
-
-            const durMicros = vf.duration || 120000;
-            const delayMs = Math.max(30, Math.min(1000, Math.round(durMicros / 1000)));
+            tempCanvas.getContext('2d').drawImage(vf, 0, 0, tempCanvas.width, tempCanvas.height);
+            const imgData = tempCanvas.getContext('2d').getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+            const delayMs = Math.max(30, Math.min(1000, Math.round((vf.duration || 120000) / 1000)));
             vf.close();
-
             const mono = rasterizeImageDataToMonochromeFrame(imgData, threshold);
-            frames.push({
-              bitmap: mono.bitmap,
-              canvas: mono.canvas,
-              delayMs,
-            });
+            frames.push({ bitmap: mono.bitmap, canvas: mono.canvas, delayMs });
           }
 
           decoder.close();
           if (frames.length > 0) return frames;
-        } catch (_err) {
-          // Fall back to standard image element below
-        }
+        } catch (_err) {}
       }
 
       const objectUrl = isBlob ? URL.createObjectURL(source) : String(source);
@@ -1670,24 +1451,17 @@
             const tempCanvas = document.createElement('canvas');
             tempCanvas.width = img.naturalWidth || OLED_WIDTH;
             tempCanvas.height = img.naturalHeight || OLED_HEIGHT;
-            const tctx = tempCanvas.getContext('2d');
-            tctx.drawImage(img, 0, 0);
-            const imgData = tctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+            tempCanvas.getContext('2d').drawImage(img, 0, 0);
+            const imgData = tempCanvas.getContext('2d').getImageData(0, 0, tempCanvas.width, tempCanvas.height);
             const mono = rasterizeImageDataToMonochromeFrame(imgData, threshold);
-            frames.push({
-              bitmap: mono.bitmap,
-              canvas: mono.canvas,
-              delayMs: 140,
-            });
+            frames.push({ bitmap: mono.bitmap, canvas: mono.canvas, delayMs: 140 });
             resolve();
           };
-          img.onerror = () => reject(new Error('Could not decode selected image file.'));
+          img.onerror = () => reject(new Error('Could not decode image file.'));
           img.src = objectUrl;
         });
       } finally {
-        if (isBlob) {
-          URL.revokeObjectURL(objectUrl);
-        }
+        if (isBlob) URL.revokeObjectURL(objectUrl);
       }
 
       return frames;
@@ -1705,8 +1479,7 @@
         } else {
           savedGifRecords.forEach((rec) => {
             const row = document.createElement('div');
-            row.className =
-              'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card/80 p-2';
+            row.className = 'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card/80 p-2';
 
             const topLine = document.createElement('div');
             topLine.className = 'flex items-center justify-between gap-2';
@@ -1720,29 +1493,25 @@
 
             const loadBtn = document.createElement('button');
             loadBtn.type = 'button';
-            loadBtn.className =
-              'rounded border border-blue-500/30 bg-blue-500/15 px-2 py-0.5 text-[11px] font-medium text-blue-200 transition hover:bg-blue-500/25';
+            loadBtn.className = 'rounded border border-blue-500/30 bg-blue-500/15 px-2 py-0.5 text-[11px] font-medium text-blue-200 transition hover:bg-blue-500/25';
             loadBtn.textContent = 'Load';
             loadBtn.onclick = () => loadSavedGifById(rec.id);
 
             const addLoopBtn = document.createElement('button');
             addLoopBtn.type = 'button';
-            addLoopBtn.className =
-              'rounded border border-oled-border bg-oled-elevated px-2 py-0.5 text-[11px] font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800';
+            addLoopBtn.className = 'rounded border border-oled-border bg-oled-elevated px-2 py-0.5 text-[11px] font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800';
             addLoopBtn.textContent = '+ Loop';
             addLoopBtn.onclick = () => addSavedGifToLoop(rec.id);
 
             const delBtn = document.createElement('button');
             delBtn.type = 'button';
-            delBtn.className =
-              'rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/20';
+            delBtn.className = 'rounded border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-medium text-rose-200 transition hover:bg-rose-500/20';
             delBtn.textContent = 'Delete';
             delBtn.onclick = () => deleteSavedGifById(rec.id);
 
             btnGroup.appendChild(loadBtn);
             btnGroup.appendChild(addLoopBtn);
             btnGroup.appendChild(delBtn);
-
             topLine.appendChild(nameSpan);
             topLine.appendChild(btnGroup);
 
@@ -1765,13 +1534,11 @@
               threshLabel.innerHTML = `Threshold: <span class="font-mono text-blue-300">${nextVal}</span>`;
             };
             threshInput.onchange = (ev) => {
-              const nextVal = parseInt(ev.target.value, 10) || 135;
-              updateSavedGifThreshold(rec.id, nextVal);
+              updateSavedGifThreshold(rec.id, parseInt(ev.target.value, 10) || 135);
             };
 
             threshLine.appendChild(threshLabel);
             threshLine.appendChild(threshInput);
-
             row.appendChild(topLine);
             row.appendChild(threshLine);
             savedGifList.appendChild(row);
@@ -1811,7 +1578,6 @@
             const removeBtn = document.createElement('button');
             removeBtn.type = 'button';
             removeBtn.className = 'rounded px-1.5 py-0.5 text-rose-300 hover:bg-rose-500/20 hover:text-rose-100';
-            removeBtn.setAttribute('aria-label', `Remove ${rec.name || 'GIF'} from loop`);
             removeBtn.textContent = '×';
             removeBtn.onclick = () => removeLoopSlotAt(idx);
 
@@ -1827,7 +1593,6 @@
             durSlider.max = '15.0';
             durSlider.step = '0.5';
             durSlider.value = String(durVal);
-            durSlider.setAttribute('aria-label', `Duration in seconds for ${rec.name || 'GIF'}`);
             durSlider.className = 'h-1.5 flex-1 cursor-pointer accent-blue-400';
 
             const durBadge = document.createElement('span');
@@ -1848,7 +1613,6 @@
 
             sliderRow.appendChild(durSlider);
             sliderRow.appendChild(durBadge);
-
             card.appendChild(topBar);
             card.appendChild(sliderRow);
             customLoopItems.appendChild(card);
@@ -1865,9 +1629,7 @@
         const validIds = new Set(savedGifRecords.map((r) => r.id));
         const loadedEntries = loadPersistedCustomLoopEntries();
         customGifLoopEntries = loadedEntries.filter((e) => validIds.has(e.id));
-        if (customGifLoopEntries.length !== loadedEntries.length) {
-          persistCustomLoopEntries();
-        }
+        if (customGifLoopEntries.length !== loadedEntries.length) persistCustomLoopEntries();
         renderSavedGifsAndLoopUI();
       } catch (_err) {
         savedGifRecords = [];
@@ -1878,10 +1640,9 @@
 
     async function saveCurrentGifToLibrary() {
       if (!selectedGifDataUrl || preparedGifFrames.length === 0) return;
-
       try {
         const id = `gif_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-        const name = (selectedGifFile && selectedGifFile.name) ? selectedGifFile.name : 'Saved GIF';
+        const name = (selectedGifFile && selectedGifFile.name) || 'Saved GIF';
         const record = {
           id,
           name,
@@ -1902,21 +1663,15 @@
     async function updateSavedGifThreshold(id, nextThreshold) {
       const idx = savedGifRecords.findIndex((r) => r.id === id);
       if (idx === -1) return;
-
       const clamped = Math.min(220, Math.max(40, parseInt(nextThreshold, 10) || 135));
       savedGifRecords[idx].threshold = clamped;
-
       try {
         await dbPutSavedGif(savedGifRecords[idx]);
         if (selectedGifDataUrl === savedGifRecords[idx].dataUrl) {
           gifThreshold = clamped;
           if (thresholdSlider) thresholdSlider.value = String(clamped);
           if (thresholdLabel) thresholdLabel.textContent = String(clamped);
-          preparedGifFrames = await extractFramesFromSource(
-            savedGifRecords[idx].dataUrl,
-            savedGifRecords[idx].mimeType,
-            clamped
-          );
+          preparedGifFrames = await extractFramesFromSource(savedGifRecords[idx].dataUrl, savedGifRecords[idx].mimeType, clamped);
           customPreviewFrameIdx = 0;
           updateCustomGifControls();
         }
@@ -1927,16 +1682,13 @@
     }
 
     async function sendGifFramesToMochi(frames, statusLabel) {
-      if (!Array.isArray(frames) || frames.length === 0) return false;
-      if (!isConnected || !bleCharacteristic) return false;
-
+      if (!Array.isArray(frames) || frames.length === 0 || !isConnected || !bleCharacteristic) return false;
       try {
         isUploadingGif = true;
         updateCustomGifControls();
         if (gifUploadProgressWrap) gifUploadProgressWrap.classList.remove('hidden');
 
-        const defaultDelay = frames[0].delayMs || 120;
-        await writeTextCommand(`GSTART:${frames.length}:${defaultDelay}`);
+        await writeTextCommand(`GSTART:${frames.length}:${frames[0].delayMs || 120}`);
         await new Promise((r) => setTimeout(r, 12));
 
         const totalFrames = frames.length;
@@ -1950,7 +1702,6 @@
             const chunk = bytes.slice(offset, Math.min(bytes.length, offset + BLE_CHUNK_BYTES));
             await writeBinaryChunk(chunk);
             await new Promise((r) => setTimeout(r, 4));
-
             const overallProgress = Math.round(((f + offset / bytes.length) / totalFrames) * 100);
             if (gifUploadProgressBar) gifUploadProgressBar.style.width = `${overallProgress}%`;
             if (gifUploadProgressText) {
@@ -1964,17 +1715,11 @@
         await writeTextCommand('GPLAY:1');
 
         if (gifUploadProgressBar) gifUploadProgressBar.style.width = '100%';
-        if (gifUploadProgressText) {
-          gifUploadProgressText.textContent = `Sent ${totalFrames} frame(s) (${statusLabel}) to Mochi!`;
-        }
-
-        showFeedback(
-          `Sent "${statusLabel}" (${totalFrames} frame(s)) to ${bleDevice.name || NAME_PREFIX}!`,
-          'success'
-        );
+        if (gifUploadProgressText) gifUploadProgressText.textContent = `Sent ${totalFrames} frame(s) (${statusLabel}) to Mochi!`;
+        showFeedback(`Sent "${statusLabel}" (${totalFrames} frame(s)) to ${bleDevice.name || NAME_PREFIX}!`, 'success');
         return true;
       } catch (err) {
-        showFeedback(`Failed to send "${statusLabel}" to keychain: ${err.message}`, 'error');
+        showFeedback(`Failed to send "${statusLabel}": ${err.message}`, 'error');
         return false;
       } finally {
         isUploadingGif = false;
@@ -1986,7 +1731,6 @@
     async function loadSavedGifById(id) {
       const rec = savedGifRecords.find((r) => r.id === id);
       if (!rec) return;
-
       try {
         gifThreshold = typeof rec.threshold === 'number' ? rec.threshold : 135;
         if (thresholdSlider) thresholdSlider.value = String(gifThreshold);
@@ -2007,15 +1751,8 @@
         updateCustomGifControls();
         updateActiveButtonUI();
 
-        if (preparedGifFrames.length > 0) {
-          if (isConnected && bleCharacteristic) {
-            await sendGifFramesToMochi(preparedGifFrames, rec.name);
-          } else {
-            showFeedback(
-              `Loaded "${rec.name}" (${preparedGifFrames.length} frame(s), threshold ${gifThreshold}) in preview.`,
-              'info'
-            );
-          }
+        if (preparedGifFrames.length > 0 && isConnected && bleCharacteristic) {
+          await sendGifFramesToMochi(preparedGifFrames, rec.name);
         }
       } catch (err) {
         showFeedback(`Failed to load saved GIF: ${err.message}`, 'error');
@@ -2025,13 +1762,11 @@
     async function deleteSavedGifById(id) {
       const rec = savedGifRecords.find((r) => r.id === id);
       if (!rec) return;
-
       try {
         await dbDeleteSavedGif(id);
         savedGifRecords = savedGifRecords.filter((r) => r.id !== id);
         customGifLoopEntries = customGifLoopEntries.filter((entry) => entry.id !== id);
         persistCustomLoopEntries();
-
         if (customGifLoopEntries.length === 0) {
           isCustomLoopPlaying = false;
           loopSlotIdx = 0;
@@ -2046,10 +1781,8 @@
           isCustomGifPlaying = false;
           if (gifFileName) gifFileName.textContent = 'Choose .gif, .png, or .jpg...';
         }
-
         renderSavedGifsAndLoopUI();
         updateActiveButtonUI();
-        showFeedback(`Deleted "${rec.name}" from saved GIFs.`, 'info');
       } catch (err) {
         showFeedback(`Failed to delete GIF: ${err.message}`, 'error');
       }
@@ -2061,7 +1794,7 @@
       customGifLoopEntries.push({ id, durationSec: 3.0 });
       persistCustomLoopEntries();
       renderSavedGifsAndLoopUI();
-      showFeedback(`Added "${rec.name}" (3.0s) to loop (${customGifLoopEntries.length} in queue).`, 'info');
+      showFeedback(`Added "${rec.name}" (3.0s) to loop.`, 'info');
     }
 
     function updateLoopSlotDuration(index, nextDurationSec) {
@@ -2070,9 +1803,6 @@
       customGifLoopEntries[index].durationSec = clamped;
       persistCustomLoopEntries();
       updateActiveButtonUI();
-      const rec = savedGifRecords.find((r) => r.id === customGifLoopEntries[index].id);
-      const label = rec ? rec.name : `GIF #${index + 1}`;
-      showFeedback(`Set "${label}" play time to ${clamped.toFixed(1)}s before next GIF.`, 'info');
     }
 
     function removeLoopSlotAt(index) {
@@ -2101,7 +1831,6 @@
       persistCustomLoopEntries();
       renderSavedGifsAndLoopUI();
       updateActiveButtonUI();
-      showFeedback('Cleared sequential GIF loop.', 'info');
     }
 
     async function predecodeAllLoopSlots() {
@@ -2114,8 +1843,7 @@
           continue;
         }
         const t = typeof rec.threshold === 'number' ? rec.threshold : 135;
-        const frames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, t);
-        decoded.push(frames);
+        decoded.push(await extractFramesFromSource(rec.dataUrl, rec.mimeType, t));
       }
       return decoded;
     }
@@ -2125,7 +1853,6 @@
         ? loopCachedSlots
         : await predecodeAllLoopSlots();
       const combined = [];
-
       for (let i = 0; i < customGifLoopEntries.length; i++) {
         if (combined.length >= MAX_UPLOAD_FRAMES) break;
         const frames = slots[i] || [];
@@ -2134,27 +1861,20 @@
         const perFrameDelay = Math.max(40, Math.round(targetMs / Math.max(1, frames.length)));
         for (const f of frames) {
           if (combined.length >= MAX_UPLOAD_FRAMES) break;
-          combined.push({
-            bitmap: f.bitmap,
-            canvas: f.canvas,
-            delayMs: perFrameDelay,
-          });
+          combined.push({ bitmap: f.bitmap, canvas: f.canvas, delayMs: perFrameDelay });
         }
       }
-
       return combined;
     }
 
     async function toggleCustomGifLoopPlayback() {
       if (customGifLoopEntries.length === 0) return;
-
       if (!isCustomLoopPlaying) {
         try {
           isCustomGifPlaying = false;
           isChargerPlugged = false;
           const slots = await predecodeAllLoopSlots();
-          const hasAny = slots.some((arr) => Array.isArray(arr) && arr.length > 0);
-          if (!hasAny) {
+          if (!slots.some((arr) => Array.isArray(arr) && arr.length > 0)) {
             showFeedback('No valid frames found in loop items.', 'error');
             return;
           }
@@ -2172,13 +1892,6 @@
           renderSavedGifsAndLoopUI();
           updateCustomGifControls();
           updateActiveButtonUI();
-
-          const firstEntry = customGifLoopEntries[loopSlotIdx];
-          const firstRec = savedGifRecords.find((r) => r.id === firstEntry.id);
-          showFeedback(
-            `Playing sequential loop: "${(firstRec && firstRec.name) || 'GIF 1'}" for ${sanitizeLoopDuration(firstEntry.durationSec).toFixed(1)}s.`,
-            'success'
-          );
         } catch (err) {
           isCustomLoopPlaying = false;
           showFeedback(`Failed to start loop: ${err.message}`, 'error');
@@ -2188,7 +1901,6 @@
         renderSavedGifsAndLoopUI();
         updateCustomGifControls();
         updateActiveButtonUI();
-        showFeedback('Stopped sequential GIF loop.', 'info');
       }
     }
 
@@ -2206,20 +1918,16 @@
         updateCustomGifControls();
         await sendGifFramesToMochi(loopFrames, `Sequential Loop (${customGifLoopEntries.length} GIFs)`);
       } catch (err) {
-        showFeedback(`Failed to prepare loop for upload: ${err.message}`, 'error');
+        showFeedback(`Failed to prepare loop: ${err.message}`, 'error');
       }
     }
 
     async function handleGifFileSelected(event) {
       const file = event && event.target && event.target.files && event.target.files[0];
       if (!file) return;
-
       selectedGifFile = file;
       selectedGifType = file.type || 'image/gif';
-      if (gifFileName) {
-        gifFileName.textContent = file.name;
-      }
-
+      if (gifFileName) gifFileName.textContent = file.name;
       try {
         selectedGifDataUrl = await readFileAsDataUrl(file);
         preparedGifFrames = await extractFramesFromSource(file, selectedGifType, gifThreshold);
@@ -2230,89 +1938,51 @@
         renderSavedGifsAndLoopUI();
         updateCustomGifControls();
         updateActiveButtonUI();
-        showFeedback(
-          `Prepared ${preparedGifFrames.length} frame(s) from "${file.name}" (max ${MAX_UPLOAD_FRAMES} frames for ESP32-C3 RAM).`,
-          'success'
-        );
       } catch (err) {
         preparedGifFrames = [];
         selectedGifDataUrl = null;
         isCustomGifPlaying = false;
         updateCustomGifControls();
-        updateActiveButtonUI();
         showFeedback(`GIF conversion error: ${err.message}`, 'error');
       }
     }
 
     async function handleThresholdChange(val) {
       gifThreshold = parseInt(val, 10) || 135;
-      if (thresholdLabel) {
-        thresholdLabel.textContent = String(gifThreshold);
-      }
+      if (thresholdLabel) thresholdLabel.textContent = String(gifThreshold);
       if (selectedGifFile) {
-        const src = selectedGifDataUrl || selectedGifFile;
-        preparedGifFrames = await extractFramesFromSource(src, selectedGifType, gifThreshold);
+        preparedGifFrames = await extractFramesFromSource(selectedGifDataUrl || selectedGifFile, selectedGifType, gifThreshold);
         customPreviewFrameIdx = 0;
         updateCustomGifControls();
       }
-    }
-
-    async function writeTextCommand(str) {
-      if (!isConnected || !bleCharacteristic) return false;
-      const encoded = new TextEncoder().encode(str);
-      return enqueueBlePacket(encoded);
-    }
-
-    async function writeBinaryChunk(uint8Arr) {
-      if (!isConnected || !bleCharacteristic) return false;
-      return enqueueBlePacket(uint8Arr);
     }
 
     async function uploadSelectedGifToMochi() {
       if (preparedGifFrames.length === 0) return;
-
-      if (!isConnected || !bleCharacteristic) {
-        isCustomLoopPlaying = false;
-        isCustomGifPlaying = true;
-        customPreviewFrameIdx = 0;
-        lastCustomPreviewAdvance = performance.now();
-        renderSavedGifsAndLoopUI();
-        updateCustomGifControls();
-        updateActiveButtonUI();
-        showFeedback(
-          'Not connected over BLE — playing your converted GIF in the live preview. Connect Keychain to flash to ESP32-C3!',
-          'info'
-        );
-        return;
-      }
-
       isCustomLoopPlaying = false;
       isCustomGifPlaying = true;
-      customPreviewFrameIdx = 0;
-      lastCustomPreviewAdvance = performance.now();
-      const label = (selectedGifFile && selectedGifFile.name) || 'Custom GIF';
-      await sendGifFramesToMochi(preparedGifFrames, label);
-    }
-
-    async function toggleCustomGifPlayback() {
-      if (preparedGifFrames.length === 0) return;
-      isCustomGifPlaying = !isCustomGifPlaying;
-      if (isCustomGifPlaying) {
-        isCustomLoopPlaying = false;
-      }
       customPreviewFrameIdx = 0;
       lastCustomPreviewAdvance = performance.now();
       renderSavedGifsAndLoopUI();
       updateCustomGifControls();
       updateActiveButtonUI();
+      if (isConnected && bleCharacteristic) {
+        await sendGifFramesToMochi(preparedGifFrames, (selectedGifFile && selectedGifFile.name) || 'Custom GIF');
+      }
+    }
 
+    async function toggleCustomGifPlayback() {
+      if (preparedGifFrames.length === 0) return;
+      isCustomGifPlaying = !isCustomGifPlaying;
+      if (isCustomGifPlaying) isCustomLoopPlaying = false;
+      customPreviewFrameIdx = 0;
+      lastCustomPreviewAdvance = performance.now();
+      renderSavedGifsAndLoopUI();
+      updateCustomGifControls();
+      updateActiveButtonUI();
       if (isConnected && bleCharacteristic) {
         await writeTextCommand(`GPLAY:${isCustomGifPlaying ? 1 : 0}`);
       }
-      showFeedback(
-        isCustomGifPlaying ? 'Playing custom GIF.' : 'Returned to built-in Mochi faces.',
-        'info'
-      );
     }
 
     async function clearCustomGifEverywhere() {
@@ -2329,11 +1999,7 @@
       renderSavedGifsAndLoopUI();
       updateCustomGifControls();
       updateActiveButtonUI();
-
-      if (isConnected && bleCharacteristic) {
-        await writeTextCommand('GCLEAR');
-      }
-      showFeedback('Cleared custom GIF frames.', 'info');
+      if (isConnected && bleCharacteristic) await writeTextCommand('GCLEAR');
     }
 
     window.selectCommand = selectCommand;
@@ -2355,7 +2021,7 @@
     window.clearCustomGifLoop = clearCustomGifLoop;
 
     // =========================================================================
-    // Live 128x64 OLED Eye Animation Engine (No Inner Pupils / Dots)
+    // 128x64 OLED Eye & Mood Renderer
     // =========================================================================
     function configurePreviewForCommand(cmd) {
       const now = performance.now();
@@ -2376,27 +2042,6 @@
         previewTargetY = -1.5;
         nextBlinkAt = now + 1850;
         nextGlanceAt = now + 2800;
-      } else if (cmd === '2') {
-        previewMood = '2';
-        previewTargetX = 0;
-        previewTargetY = 0;
-      } else if (cmd === '3') {
-        previewMood = '3';
-        previewTargetX = 0;
-        previewTargetY = 0;
-        nextWinkAt = now + 450;
-      } else if (cmd === '4') {
-        previewMood = '4';
-        previewTargetX = 0;
-        previewTargetY = 0;
-      } else if (cmd === '5') {
-        previewMood = '5';
-        previewTargetX = 0;
-        previewTargetY = 0;
-      } else if (cmd === '6') {
-        previewMood = '6';
-        previewTargetX = 0;
-        previewTargetY = 0;
       } else if (cmd === '8') {
         previewMood = '8';
         previewTargetX = 0;
@@ -2406,25 +2051,14 @@
         bounceVx = (Math.random() < 0.5 ? -1 : 1) * 0.72;
         bounceVy = (Math.random() < 0.5 ? -1 : 1) * 0.48;
         bounceHappyUntil = 0;
-      } else if (cmd === '9') {
-        previewMood = '9';
-        previewTargetX = 0;
-        previewTargetY = 0;
-      } else if (cmd === 'A') {
-        previewMood = 'A';
-        previewTargetX = 0;
-        previewTargetY = 0;
-      } else if (cmd === 'B') {
-        previewMood = 'B';
-        previewTargetX = 0;
-        previewTargetY = 0;
-      } else if (cmd === 'C') {
-        previewMood = 'C';
-        previewTargetX = 0;
-        previewTargetY = 0;
+      } else if (cmd === '3') {
+        previewMood = '3';
+        nextWinkAt = now + 450;
       } else if (cmd === 'D') {
         previewMood = 'D';
         chargeStartedAt = now;
+      } else {
+        previewMood = cmd;
         previewTargetX = 0;
         previewTargetY = 0;
       }
@@ -2502,17 +2136,13 @@
         const wobbleX = Math.cos((now * animSpeed) / 260) * 2.2;
         const wobbleY = Math.sin((now * animSpeed) / 310) * 1.8;
         const angleBase = ((now * animSpeed) / 380) * (isLeft ? 1 : -1);
-
         ctx.translate(cx + wobbleX, cy + wobbleY);
         ctx.lineWidth = 2.2;
         ctx.beginPath();
-        const turns = 2.25;
-        const maxR = 11.5;
-        const steps = 48;
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps;
-          const r = 1.5 + t * (maxR - 1.5);
-          const theta = angleBase + t * turns * Math.PI * 2;
+        for (let i = 0; i <= 48; i++) {
+          const t = i / 48;
+          const r = 1.5 + t * 10;
+          const theta = angleBase + t * 2.25 * Math.PI * 2;
           const px = Math.cos(theta) * r;
           const py = Math.sin(theta) * r;
           if (i === 0) ctx.moveTo(px, py);
@@ -2527,7 +2157,6 @@
         const tremor = Math.sin((now * animSpeed) / 95) * 0.6;
         ctx.translate(cx, cy + tremor);
         fillRoundedRectPath(-13, -10, 26, 20, 6);
-
         ctx.fillStyle = bgColor;
         ctx.beginPath();
         if (isLeft) {
@@ -2541,7 +2170,6 @@
         }
         ctx.closePath();
         ctx.fill();
-
         ctx.strokeStyle = fgColor;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
@@ -2573,11 +2201,8 @@
 
       if (mood === '9') {
         const bob = Math.sin((now * animSpeed) / 360) * 1.2;
-        if (isLeft) {
-          fillRoundedRectPath(cx - 13, cy - 18 + bob, 26, 26, 7);
-        } else {
-          fillRoundedRectPath(cx - 12, cy - 7 - bob, 24, 20, 6);
-        }
+        if (isLeft) fillRoundedRectPath(cx - 13, cy - 18 + bob, 26, 26, 7);
+        else fillRoundedRectPath(cx - 12, cy - 7 - bob, 24, 20, 6);
         ctx.restore();
         return;
       }
@@ -2610,7 +2235,6 @@
         const phase = (now * animSpeed) / 165;
         const hop = Math.abs(Math.sin(phase + (isLeft ? 0 : Math.PI * 0.65))) * -4.2;
         const squash = 1 + Math.abs(Math.sin(phase + (isLeft ? 0 : Math.PI * 0.65))) * 0.14;
-
         ctx.translate(cx, cy + hop);
         ctx.scale(squash, 2 - squash);
         ctx.lineWidth = 3.2;
@@ -2618,28 +2242,6 @@
         ctx.moveTo(-12, 4);
         ctx.quadraticCurveTo(0, -12, 12, 4);
         ctx.stroke();
-
-        const sx = isLeft ? -15 : 15;
-        const sy = -11;
-        const rot = phase * 0.65 * (isLeft ? 1 : -1);
-        const outerR = 3.6 + Math.sin(phase * 1.4) * 0.8;
-        const innerR = 1.1;
-
-        ctx.save();
-        ctx.translate(sx, sy);
-        ctx.rotate(rot);
-        ctx.beginPath();
-        for (let i = 0; i < 8; i++) {
-          const r = i % 2 === 0 ? outerR : innerR;
-          const a = (i * Math.PI) / 4;
-          const px = Math.cos(a) * r;
-          const py = Math.sin(a) * r;
-          if (i === 0) ctx.moveTo(px, py);
-          else ctx.lineTo(px, py);
-        }
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
         ctx.restore();
         return;
       }
@@ -2648,11 +2250,8 @@
         const p = getChargeBlushProgress(now);
         const flutter = p > 0.2 ? Math.sin((now * animSpeed) / 140) * 0.55 * p : 0;
         const eyeH = 32 - p * 4;
-        const eyeY = -eyeH / 2 + flutter;
-
         ctx.translate(cx, cy);
-        fillRoundedRectPath(-13, eyeY, 26, eyeH, 8);
-
+        fillRoundedRectPath(-13, -eyeH / 2 + flutter, 26, eyeH, 8);
         if (p > 0.05) {
           const cheekX = isLeft ? -14 : 14;
           const cheekY = 17;
@@ -2667,13 +2266,11 @@
           }
           ctx.globalAlpha = 1;
         }
-
         ctx.restore();
         return;
       }
 
       ctx.translate(cx, cy);
-
       if (blinkStep === 2) {
         ctx.lineWidth = 2.6;
         ctx.beginPath();
@@ -2685,13 +2282,11 @@
       } else {
         fillRoundedRectPath(-13, -16, 26, 32, 8);
       }
-
       ctx.restore();
     }
 
     function drawMouthCanvas(mood, lookOffsetX, eyeCy, now, fgColor, faceCenterX = 64) {
       if (!ctx || !showMouth) return;
-
       ctx.save();
       ctx.strokeStyle = fgColor;
       ctx.fillStyle = fgColor;
@@ -2699,9 +2294,7 @@
       ctx.lineJoin = 'round';
       ctx.lineWidth = 1.8;
 
-      const shiftX = (mood === '1' || (selectedCmd === '0' && mood === '1'))
-        ? lookOffsetX * 0.25
-        : 0;
+      const shiftX = (mood === '1' || selectedCmd === '0') ? lookOffsetX * 0.25 : 0;
       const mx = faceCenterX + shiftX;
       const my = mood === '8' ? eyeCy + 4.5 : eyeCy + 6;
 
@@ -2712,29 +2305,27 @@
         ctx.quadraticCurveTo(mx + 3, my + 4, mx + 6, my - 1);
         ctx.stroke();
       } else if (mood === '8') {
+        ctx.beginPath();
         if (now < bounceHappyUntil) {
-          ctx.beginPath();
           ctx.moveTo(mx - 4.5, my - 0.5);
           ctx.quadraticCurveTo(mx, my + 3.2, mx + 4.5, my - 0.5);
-          ctx.stroke();
         } else {
-          ctx.beginPath();
           ctx.moveTo(mx - 3, my + 0.5);
           ctx.lineTo(mx + 3, my + 0.5);
-          ctx.stroke();
         }
+        ctx.stroke();
       } else if (mood === '3') {
         const smirkLift = winkPhase === 2 ? -3.5 : -1.5;
         ctx.beginPath();
         ctx.moveTo(mx - 4, my + 1);
         ctx.quadraticCurveTo(mx + 1, my + 2, mx + 6, my + smirkLift);
         ctx.stroke();
-      } else if (mood === '4') {
+      } else if (mood === '4' || mood === 'B') {
         ctx.beginPath();
-        ctx.ellipse(mx, my + 1, 2.6, 3.4, 0, 0, Math.PI * 2);
+        ctx.ellipse(mx, my + 1.2, 2.7, 3.6, 0, 0, Math.PI * 2);
         ctx.stroke();
-      } else if (mood === '5') {
-        const phase = (now * animSpeed) / 250;
+      } else if (mood === '5' || mood === '9') {
+        const phase = (now * animSpeed) / 230;
         ctx.beginPath();
         ctx.moveTo(mx - 6, my + 1);
         ctx.quadraticCurveTo(mx - 3, my - 2 + Math.sin(phase) * 1.4, mx, my + 1);
@@ -2745,44 +2336,14 @@
         ctx.moveTo(mx - 5, my + 3);
         ctx.quadraticCurveTo(mx, my - 2, mx + 5, my + 3);
         ctx.stroke();
-      } else if (mood === '9') {
-        const wiggle = Math.sin((now * animSpeed) / 220) * 1.2;
-        ctx.beginPath();
-        ctx.moveTo(mx - 6, my + 1);
-        ctx.quadraticCurveTo(mx - 2, my - 2 + wiggle, mx, my + 1);
-        ctx.quadraticCurveTo(mx + 2, my + 4 - wiggle, mx + 6, my + 1);
-        ctx.stroke();
       } else if (mood === 'A') {
-        const beatPhase = (now * animSpeed) / 210;
-        const beat = Math.sin(beatPhase);
+        const beat = Math.sin((now * animSpeed) / 210);
         const burstActive = now < loveBurstUntil;
-        const styleMode = burstActive
-          ? loveTapCount % 3
-          : Math.floor(((now * animSpeed) / 1400) % 3);
-        const pointerShift = lovePointerX * 2.2;
-
-        if (styleMode === 0) {
-          const smileDepth = 3.2 + Math.max(0, beat) * 1.6 + (burstActive ? 1.2 : 0);
-          ctx.beginPath();
-          ctx.moveTo(mx - 5 + pointerShift, my - 0.5);
-          ctx.quadraticCurveTo(mx + pointerShift, my + smileDepth, mx + 5 + pointerShift, my - 0.5);
-          ctx.stroke();
-        } else if (styleMode === 1) {
-          const puckerR = 2.4 + Math.max(0, beat) * 0.9 + (burstActive ? 0.8 : 0);
-          ctx.beginPath();
-          ctx.ellipse(mx + pointerShift, my + 1.2, puckerR * 1.05, puckerR * 0.9, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        } else {
-          const wDrop = 3.4 + Math.max(0, beat) * 1.4 + (burstActive ? 1.0 : 0);
-          ctx.beginPath();
-          ctx.moveTo(mx - 6 + pointerShift, my - 1);
-          ctx.quadraticCurveTo(mx - 3 + pointerShift, my + wDrop, mx + pointerShift, my + 0.8);
-          ctx.quadraticCurveTo(mx + 3 + pointerShift, my + wDrop, mx + 6 + pointerShift, my - 1);
-          ctx.stroke();
-        }
-      } else if (mood === 'B') {
+        const smileDepth = 3.2 + Math.max(0, beat) * 1.6 + (burstActive ? 1.2 : 0);
+        const shift = lovePointerX * 2.2;
         ctx.beginPath();
-        ctx.ellipse(mx, my + 1.5, 2.8, 3.8, 0, 0, Math.PI * 2);
+        ctx.moveTo(mx - 5 + shift, my - 0.5);
+        ctx.quadraticCurveTo(mx + shift, my + smileDepth, mx + 5 + shift, my - 0.5);
         ctx.stroke();
       } else if (mood === 'C') {
         const cheerOpen = 4.5 + Math.abs(Math.sin((now * animSpeed) / 165)) * 3.0;
@@ -2796,15 +2357,11 @@
         const halfW = 4 + p * 3.5;
         const phase = (now * animSpeed) / 160;
         const amp = p * 2.1;
-        const steps = 16;
-
         ctx.beginPath();
-        for (let i = 0; i <= steps; i++) {
-          const t = i / steps;
+        for (let i = 0; i <= 16; i++) {
+          const t = i / 16;
           const x = mx - halfW + t * (halfW * 2);
-          const normalCurve = Math.sin(t * Math.PI) * 1.2 * (1 - p);
-          const squiggle = Math.sin(t * Math.PI * 3 + phase) * amp;
-          const y = my + 1 + normalCurve + squiggle;
+          const y = my + 1 + Math.sin(t * Math.PI) * 1.2 * (1 - p) + Math.sin(t * Math.PI * 3 + phase) * amp;
           if (i === 0) ctx.moveTo(x, y);
           else ctx.lineTo(x, y);
         }
@@ -2819,44 +2376,34 @@
       ctx.restore();
     }
 
-    function drawFrameCanvasWithInvert(frameCanvas) {
+    function drawFrameCanvasToBuffer(frameCanvas) {
       if (!ctx || !frameCanvas) return;
-      ctx.save();
       ctx.drawImage(frameCanvas, 0, 0, OLED_WIDTH, OLED_HEIGHT);
-      if (invertColors) {
-        const img = ctx.getImageData(0, 0, OLED_WIDTH, OLED_HEIGHT);
-        const data = img.data;
-        const bgR = 0xe8, bgG = 0xf4, bgB = 0xff;
-        const fgR = 0x07, fgG = 0x09, fgB = 0x0e;
-        for (let i = 0; i < data.length; i += 4) {
-          const isLit = data[i] > 100 || data[i + 1] > 100 || data[i + 2] > 100;
-          if (isLit) {
-            data[i] = fgR;
-            data[i + 1] = fgG;
-            data[i + 2] = fgB;
-          } else {
-            data[i] = bgR;
-            data[i + 1] = bgG;
-            data[i + 2] = bgB;
-          }
-          data[i + 3] = 255;
-        }
-        ctx.putImageData(img, 0, 0);
+      if (invertColors && invCtx) {
+        invCtx.globalCompositeOperation = 'source-over';
+        invCtx.clearRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+        invCtx.drawImage(frameCanvas, 0, 0, OLED_WIDTH, OLED_HEIGHT);
+        invCtx.globalCompositeOperation = 'difference';
+        invCtx.fillStyle = '#ffffff';
+        invCtx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+        ctx.drawImage(invertBuffer, 0, 0, OLED_WIDTH, OLED_HEIGHT);
       }
-      ctx.restore();
+    }
+
+    function blitBufferToDisplay() {
+      if (!displayCtx || !mochiCanvas) return;
+      displayCtx.imageSmoothingEnabled = false;
+      displayCtx.clearRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+      displayCtx.drawImage(oledBuffer, 0, 0, OLED_WIDTH, OLED_HEIGHT);
     }
 
     function renderPreviewFrame(now) {
-      if (!ctx) {
+      if (!ctx || !displayCtx) {
         requestAnimationFrame(renderPreviewFrame);
         return;
       }
 
       try {
-        if (!mochiCanvas.width || !mochiCanvas.height) {
-          resizeMochiCanvas();
-        }
-
         if (isConnected && rxCharacteristic && now - lastHwSyncTs > 4500) {
           lastHwSyncTs = now;
           writeTextCommand('SYNC?');
@@ -2872,130 +2419,64 @@
 
         if (!isChargerPlugged && selectedCmd === '0' && now >= nextRandomAt) {
           const roll = Math.random();
-          if (roll < 0.26) {
+          if (roll < 0.28) {
             previewMood = '1';
             previewTargetX = Math.floor(Math.random() * 17) - 8;
             previewTargetY = (Math.random() - 0.5) * 4;
-            doubleBlinkPending = false;
-            nextRandomAt = now + (5200 + Math.random() * 2600) / animSpeed;
-            nextGlanceAt = now + (2200 + Math.random() * 1600) / animSpeed;
-          } else if (roll < 0.40) {
+            nextRandomAt = now + (5000 + Math.random() * 2500) / animSpeed;
+            nextGlanceAt = now + (2000 + Math.random() * 1500) / animSpeed;
+          } else if (roll < 0.44) {
             previewMood = '2';
-            previewTargetX = 0;
-            previewTargetY = 0;
             nextRandomAt = now + (3600 + Math.random() * 1800) / animSpeed;
-          } else if (roll < 0.51) {
+          } else if (roll < 0.56) {
             previewMood = '3';
-          } else if (roll < 0.65) {
+            nextWinkAt = now + 200;
+            nextRandomAt = now + (3600 + Math.random() * 1600) / animSpeed;
+          } else if (roll < 0.70) {
             previewMood = '4';
-            previewTargetX = 0;
-            previewTargetY = 0;
-            nextRandomAt = now + (4400 + Math.random() * 2000) / animSpeed;
-          } else if (roll < 0.74) {
-            previewMood = '5';
-            previewTargetX = 0;
-            previewTargetY = 0;
-            nextRandomAt = now + (4400 + Math.random() * 2000) / animSpeed;
-          } else if (roll < 0.83) {
+            nextRandomAt = now + (4200 + Math.random() * 1800) / animSpeed;
+          } else if (roll < 0.82) {
             previewMood = '8';
-            previewTargetX = 0;
-            previewTargetY = 0;
             bounceX = 64;
             bounceY = 32;
             bounceVx = (Math.random() < 0.5 ? -1 : 1) * 0.72;
             bounceVy = (Math.random() < 0.5 ? -1 : 1) * 0.48;
             bounceHappyUntil = 0;
-            nextRandomAt = now + (5600 + Math.random() * 2200) / animSpeed;
-          } else if (roll < 0.88) {
-            previewMood = '9';
-            previewTargetX = 0;
-            previewTargetY = 0;
-            nextRandomAt = now + (4200 + Math.random() * 1800) / animSpeed;
-          } else if (roll < 0.92) {
-            previewMood = 'A';
-            previewTargetX = 0;
-            previewTargetY = 0;
-            nextRandomAt = now + (4000 + Math.random() * 1800) / animSpeed;
-          } else if (roll < 0.96) {
-            previewMood = 'B';
-            previewTargetX = 0;
-            previewTargetY = 0;
-            nextRandomAt = now + (3400 + Math.random() * 1500) / animSpeed;
+            nextRandomAt = now + (5200 + Math.random() * 2000) / animSpeed;
           } else {
-            previewMood = 'C';
-            previewTargetX = 0;
-            previewTargetY = 0;
+            previewMood = 'A';
             nextRandomAt = now + (3800 + Math.random() * 1600) / animSpeed;
           }
         }
 
         if (activeMood === '1') {
           if (now >= nextGlanceAt) {
-            const glancePatterns = [
-              { x: -8, y: -1.5, hold: 2400 },
-              { x: 8, y: -1.0, hold: 2500 },
-              { x: 0, y: 1.5, hold: 2200 },
-              { x: -5, y: 1.5, hold: 2100 },
-              { x: 6, y: -2.0, hold: 2300 },
-            ];
-            const pick = glancePatterns[Math.floor(Math.random() * glancePatterns.length)];
-            previewTargetX = Math.abs(pick.x - previewTargetX) < 2 ? -pick.x : pick.x;
-            previewTargetY = pick.y;
-            nextGlanceAt = now + (pick.hold + Math.random() * 1100) / animSpeed;
+            const glances = [-8, 8, 0, -5, 6];
+            previewTargetX = glances[Math.floor(Math.random() * glances.length)];
+            nextGlanceAt = now + (2100 + Math.random() * 1200) / animSpeed;
           }
-
           if (now >= nextBlinkAt) {
             previewBlinkStep = (previewBlinkStep + 1) % 3;
             if (previewBlinkStep === 0) {
-              if (doubleBlinkPending) {
-                doubleBlinkPending = false;
-                nextBlinkAt = now + 190 / animSpeed;
-              } else {
-                doubleBlinkPending = Math.random() < 0.28;
-                nextBlinkAt = now + (2600 + Math.random() * 2200) / animSpeed;
-              }
-            } else if (previewBlinkStep === 1) {
-              nextBlinkAt = now + 85 / animSpeed;
+              nextBlinkAt = now + (2500 + Math.random() * 2000) / animSpeed;
             } else {
-              nextBlinkAt = now + 135 / animSpeed;
+              nextBlinkAt = now + 100 / animSpeed;
             }
           }
         } else {
           previewBlinkStep = 0;
-          doubleBlinkPending = false;
-          if (activeMood !== '0') {
-            previewTargetY = 0;
-          }
         }
 
         if (activeMood === '3' && now >= nextWinkAt) {
           winkPhase = (winkPhase + 1) % 4;
-          if (winkPhase === 0) {
-            nextWinkAt = now + 2600 / animSpeed;
-          } else if (winkPhase === 1) {
-            nextWinkAt = now + 110 / animSpeed;
-          } else if (winkPhase === 2) {
-            nextWinkAt = now + 680 / animSpeed;
-          } else {
-            nextWinkAt = now + 120 / animSpeed;
-          }
+          nextWinkAt = (winkPhase === 0 ? 2400 : winkPhase === 2 ? 650 : 120) / animSpeed;
         } else if (activeMood !== '3') {
           winkPhase = 0;
         }
 
         const lookStepX = 0.14 * animSpeed;
-        if (previewLookX < previewTargetX) {
-          previewLookX = Math.min(previewTargetX, previewLookX + lookStepX);
-        } else if (previewLookX > previewTargetX) {
-          previewLookX = Math.max(previewTargetX, previewLookX - lookStepX);
-        }
-
-        const lookStepY = 0.08 * animSpeed;
-        if (previewLookY < previewTargetY) {
-          previewLookY = Math.min(previewTargetY, previewLookY + lookStepY);
-        } else if (previewLookY > previewTargetY) {
-          previewLookY = Math.max(previewTargetY, previewLookY - lookStepY);
-        }
+        if (previewLookX < previewTargetX) previewLookX = Math.min(previewTargetX, previewLookX + lookStepX);
+        else if (previewLookX > previewTargetX) previewLookX = Math.max(previewTargetX, previewLookX - lookStepX);
 
         ctx.fillStyle = bgColor;
         ctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
@@ -3035,9 +2516,10 @@
               loopSlotFrameIdx = (loopSlotFrameIdx + 1) % currentSlotFrames.length;
             }
             if (frameObj && frameObj.canvas) {
-              drawFrameCanvasWithInvert(frameObj.canvas);
+              drawFrameCanvasToBuffer(frameObj.canvas);
             }
           }
+          blitBufferToDisplay();
           requestAnimationFrame(renderPreviewFrame);
           return;
         }
@@ -3050,8 +2532,9 @@
             customPreviewFrameIdx = (customPreviewFrameIdx + 1) % preparedGifFrames.length;
           }
           if (frameObj && frameObj.canvas) {
-            drawFrameCanvasWithInvert(frameObj.canvas);
+            drawFrameCanvasToBuffer(frameObj.canvas);
           }
+          blitBufferToDisplay();
           requestAnimationFrame(renderPreviewFrame);
           return;
         }
@@ -3069,41 +2552,17 @@
           bounceY += bounceVy * stepScale;
 
           let bounced = false;
-          if (bounceX <= minX) {
-            bounceX = minX;
-            bounceVx = Math.abs(bounceVx);
-            bounced = true;
-          } else if (bounceX >= maxX) {
-            bounceX = maxX;
-            bounceVx = -Math.abs(bounceVx);
-            bounced = true;
-          }
+          if (bounceX <= minX) { bounceX = minX; bounceVx = Math.abs(bounceVx); bounced = true; }
+          else if (bounceX >= maxX) { bounceX = maxX; bounceVx = -Math.abs(bounceVx); bounced = true; }
+          if (bounceY <= minY) { bounceY = minY; bounceVy = Math.abs(bounceVy); bounced = true; }
+          else if (bounceY >= maxY) { bounceY = maxY; bounceVy = -Math.abs(bounceVy); bounced = true; }
+          if (bounced) bounceHappyUntil = now + 420 / animSpeed;
 
-          if (bounceY <= minY) {
-            bounceY = minY;
-            bounceVy = Math.abs(bounceVy);
-            bounced = true;
-          } else if (bounceY >= maxY) {
-            bounceY = maxY;
-            bounceVy = -Math.abs(bounceVy);
-            bounced = true;
-          }
-
-          if (bounced) {
-            bounceHappyUntil = now + 420 / animSpeed;
-          }
-
-          const leftCx = bounceX - halfEyeSpan;
-          const rightCx = bounceX + halfEyeSpan;
-          drawSingleEyeCanvas(leftCx, bounceY, '8', 0, true, now, fgColor, bgColor);
-          drawSingleEyeCanvas(rightCx, bounceY, '8', 0, false, now, fgColor, bgColor);
+          drawSingleEyeCanvas(bounceX - halfEyeSpan, bounceY, '8', 0, true, now, fgColor, bgColor);
+          drawSingleEyeCanvas(bounceX + halfEyeSpan, bounceY, '8', 0, false, now, fgColor, bgColor);
           drawMouthCanvas('8', 0, bounceY, now, fgColor, bounceX);
         } else {
-          const yOffset = activeMood === '2'
-            ? Math.sin((now * animSpeed) / 240) * 1.0
-            : activeMood === '1'
-              ? previewLookY
-              : 0;
+          const yOffset = activeMood === '2' ? Math.sin((now * animSpeed) / 240) * 1.0 : 0;
           const leftCx = 40 + previewLookX;
           const rightCx = 88 + previewLookX;
           const eyeCy = 32 + yOffset;
@@ -3111,58 +2570,9 @@
           drawSingleEyeCanvas(leftCx, eyeCy, activeMood, previewBlinkStep, true, now, fgColor, bgColor);
           drawSingleEyeCanvas(rightCx, eyeCy, activeMood, previewBlinkStep, false, now, fgColor, bgColor);
           drawMouthCanvas(activeMood, previewLookX, eyeCy, now, fgColor);
-
-          if (activeMood === '9') {
-            const qBob = Math.sin((now * animSpeed) / 300) * 1.4;
-            ctx.save();
-            ctx.strokeStyle = fgColor;
-            ctx.fillStyle = fgColor;
-            ctx.lineCap = 'round';
-            ctx.lineWidth = 1.6;
-            const qx = 113;
-            const qy = 11 + qBob;
-            ctx.beginPath();
-            ctx.arc(qx, qy, 3.2, Math.PI * 0.95, Math.PI * 0.3, false);
-            ctx.lineTo(qx, qy + 5.5);
-            ctx.stroke();
-            ctx.fillRect(qx - 0.9, qy + 8, 1.8, 1.8);
-            ctx.restore();
-          }
-
-          if (activeMood === 'B') {
-            const bBob = Math.sin((now * animSpeed) / 220) * 1.2;
-            ctx.save();
-            ctx.strokeStyle = fgColor;
-            ctx.fillStyle = fgColor;
-            ctx.lineCap = 'round';
-            ctx.lineWidth = 2.0;
-            const bx = 113;
-            const by = 8 + bBob;
-            ctx.beginPath();
-            ctx.moveTo(bx, by);
-            ctx.lineTo(bx, by + 7.5);
-            ctx.stroke();
-            ctx.fillRect(bx - 1, by + 10.2, 2, 2);
-            ctx.restore();
-          }
-
-          if (activeMood === 'D') {
-            const pulseAlpha = 0.6 + 0.4 * Math.sin((now * animSpeed) / 220);
-            ctx.save();
-            ctx.globalAlpha = pulseAlpha;
-            ctx.fillStyle = fgColor;
-            ctx.beginPath();
-            ctx.moveTo(115, 5);
-            ctx.lineTo(110, 12);
-            ctx.lineTo(113.5, 12);
-            ctx.lineTo(112, 18);
-            ctx.lineTo(118, 10.5);
-            ctx.lineTo(114.2, 10.5);
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-          }
         }
+
+        blitBufferToDisplay();
       } catch (err) {
         showFeedback(`Preview render error: ${err.message}`, 'error');
       }
@@ -3170,20 +2580,19 @@
       requestAnimationFrame(renderPreviewFrame);
     }
 
-    function updateLovePointerFromEvent(e) {
-      if (!mochiCanvas) return;
-      const rect = mochiCanvas.getBoundingClientRect();
-      if (!rect.width) return;
-      const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      lovePointerX = Math.max(-1, Math.min(1, relX));
-    }
-
     if (mochiCanvas) {
       mochiCanvas.addEventListener('pointermove', (e) => {
-        updateLovePointerFromEvent(e);
+        const rect = mochiCanvas.getBoundingClientRect();
+        if (!rect.width) return;
+        const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+        lovePointerX = Math.max(-1, Math.min(1, relX));
       });
       mochiCanvas.addEventListener('pointerdown', (e) => {
-        updateLovePointerFromEvent(e);
+        const rect = mochiCanvas.getBoundingClientRect();
+        if (rect.width) {
+          const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+          lovePointerX = Math.max(-1, Math.min(1, relX));
+        }
         if (previewMood === 'A' || selectedCmd === 'A') {
           loveTapCount += 1;
           loveBurstUntil = performance.now() + 900 / animSpeed;
@@ -3191,9 +2600,6 @@
       });
     }
 
-    window.addEventListener('resize', resizeMochiCanvas);
-    window.addEventListener('load', resizeMochiCanvas);
-    resizeMochiCanvas();
     syncInvertVisuals();
     updateConnectionUI();
     updateBatteryUI();
