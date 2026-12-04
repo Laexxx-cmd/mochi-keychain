@@ -38,7 +38,7 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* Subtle dark phosphor bezel for the 128x64 OLED preview frame */
+    /* Dark bezel for the 128x64 monochrome OLED preview frame */
     .oled-screen {
       background: radial-gradient(circle at 50% 45%, #121826 0%, #07090e 85%);
       box-shadow:
@@ -46,26 +46,27 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.06);
     }
 
-    .oled-screen-inverted {
-      background: radial-gradient(circle at 50% 45%, #f4f9ff 0%, #dce8f5 88%);
+    .oled-screen.inverted {
+      background: radial-gradient(circle at 50% 45%, #ffffff 0%, #dbeafe 85%);
       box-shadow:
-        inset 0 0 20px rgba(15, 23, 42, 0.25),
-        inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        inset 0 0 24px rgba(15, 23, 42, 0.25),
+        inset 0 1px 0 rgba(255, 255, 255, 0.6);
     }
 
     .oled-glow {
       filter: drop-shadow(0 0 8px rgba(224, 242, 254, 0.42));
     }
 
-    .oled-glow-inverted {
+    .oled-screen.inverted .oled-glow {
       filter: drop-shadow(0 0 6px rgba(15, 23, 42, 0.25));
     }
 
     /* Responsive 128x64 monochrome OLED canvas sizing */
     #mochiCanvas {
       display: block;
-      width: 100%;
-      height: 100%;
+      width: 256px;
+      height: 128px;
+      max-width: 100%;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
     }
@@ -74,7 +75,7 @@
 <body class="min-h-screen bg-oled-bg text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-200">
   <main class="mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-4 py-6 sm:px-6 sm:py-8">
     <div class="space-y-5">
-      <!-- Top Header & Status Badge -->
+      <!-- Top Header & Status Badges -->
       <header class="flex items-center justify-between gap-2">
         <div>
           <p class="text-xs font-medium uppercase tracking-wider text-blue-400">ESP32-C3 BLE</p>
@@ -117,9 +118,18 @@
         aria-label="Live OLED Preview"
         class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
       >
-        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-1.5">
+        <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2">
           <span class="text-xs font-medium text-slate-400">Live 128×64 OLED Preview</span>
           <div class="flex flex-wrap items-center gap-1.5">
+            <button
+              id="invertBtn"
+              type="button"
+              onclick="toggleInvertColors()"
+              aria-pressed="false"
+              class="shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.98]"
+            >
+              Invert: Off
+            </button>
             <button
               id="plugSimBtn"
               type="button"
@@ -128,15 +138,6 @@
               class="shrink-0 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20 active:scale-[0.98]"
             >
               ⚡ Plug In
-            </button>
-            <button
-              id="invertColorsBtn"
-              type="button"
-              onclick="toggleInvertColors()"
-              aria-pressed="false"
-              class="shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.98]"
-            >
-              Invert: Off
             </button>
             <button
               id="mouthToggleBtn"
@@ -158,10 +159,12 @@
 
         <div
           id="oledFrame"
-          class="oled-screen relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-800/90 p-2 transition-colors duration-200"
+          class="oled-screen relative flex h-40 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-800/90 p-2"
         >
           <canvas
             id="mochiCanvas"
+            width="256"
+            height="128"
             class="oled-glow"
             role="img"
             aria-label="Animated Mochi eyes on a 128 by 64 monochrome OLED screen"
@@ -187,7 +190,7 @@
             />
             <span
               id="speedValueLabel"
-              class="w-11 text-right font-mono text-xs font-semibold text-blue-300"
+              class="w-12 text-right font-mono text-xs font-semibold text-blue-300"
             >
               1.00×
             </span>
@@ -325,7 +328,7 @@
             <p id="gifUploadProgressText" class="text-[11px] text-slate-400"></p>
           </div>
 
-          <!-- Saved GIFs Library, Per-GIF Brightness Threshold & Sequential Custom Loop Builder -->
+          <!-- Saved GIFs Library, Per-GIF Brightness Threshold & Custom Sequential Loop Builder -->
           <div class="space-y-2.5 rounded-xl border border-oled-border bg-oled-elevated/40 p-3 text-xs">
             <div class="flex items-center justify-between gap-2">
               <span class="font-semibold text-slate-200">Saved GIFs</span>
@@ -356,7 +359,7 @@
 
               <div id="customLoopItems" class="space-y-1.5">
                 <span id="customLoopEmptyText" class="text-[11px] text-slate-400">
-                  Add saved GIFs below and use each slider to pick how long it plays one after another.
+                  Add saved GIFs below and use the slider to set how long each plays in sequence.
                 </span>
               </div>
 
@@ -405,7 +408,6 @@
         </div>
 
         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          <!-- '0' Auto Random Loop -->
           <button
             id="cmd-0"
             type="button"
@@ -419,7 +421,6 @@
             <span class="rounded-md bg-blue-500/20 px-2 py-1 font-mono text-xs font-semibold text-blue-200">0</span>
           </button>
 
-          <!-- '1' Look & Blink -->
           <button
             id="cmd-1"
             type="button"
@@ -433,7 +434,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">1</span>
           </button>
 
-          <!-- '2' Happy ^ ^ -->
           <button
             id="cmd-2"
             type="button"
@@ -447,7 +447,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">2</span>
           </button>
 
-          <!-- '3' Wink -->
           <button
             id="cmd-3"
             type="button"
@@ -461,7 +460,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">3</span>
           </button>
 
-          <!-- '4' Sleepy -->
           <button
             id="cmd-4"
             type="button"
@@ -475,7 +473,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">4</span>
           </button>
 
-          <!-- '5' Dizzy -->
           <button
             id="cmd-5"
             type="button"
@@ -489,7 +486,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">5</span>
           </button>
 
-          <!-- '6' Angry -->
           <button
             id="cmd-6"
             type="button"
@@ -503,7 +499,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">6</span>
           </button>
 
-          <!-- '8' DVD / Old TV Bounce -->
           <button
             id="cmd-8"
             type="button"
@@ -517,7 +512,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">8</span>
           </button>
 
-          <!-- '9' Confused -->
           <button
             id="cmd-9"
             type="button"
@@ -531,7 +525,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">9</span>
           </button>
 
-          <!-- 'A' Love -->
           <button
             id="cmd-A"
             type="button"
@@ -545,7 +538,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">A</span>
           </button>
 
-          <!-- 'B' Surprised -->
           <button
             id="cmd-B"
             type="button"
@@ -559,7 +551,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">B</span>
           </button>
 
-          <!-- 'C' Excited -->
           <button
             id="cmd-C"
             type="button"
@@ -573,7 +564,6 @@
             <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">C</span>
           </button>
 
-          <!-- 'D' Charging Blush -->
           <button
             id="cmd-D"
             type="button"
@@ -617,8 +607,8 @@
     // Logical OLED resolution (128x64 monochrome)
     const OLED_WIDTH = 128;
     const OLED_HEIGHT = 64;
-    const DEFAULT_PHOSPHOR_COLOR = '#e8f4ff';
-    const DEFAULT_SCREEN_BG_COLOR = '#07090e';
+    const PHOSPHOR_COLOR = '#e8f4ff';
+    const SCREEN_BG_COLOR = '#07090e';
 
     const COMMAND_META = {
       '0': { label: 'Auto Random Loop', short: 'Auto Random' },
@@ -641,11 +631,6 @@
     let rxCharacteristic = null;
     let batteryCharacteristic = null;
     let hwSyncedMode = null;
-    let hwSyncedSpeed = null;
-    let hwSyncedCharging = null;
-    let hwSyncedGifPlaying = null;
-    let hwSyncedInvert = null;
-    let hwLastSyncAt = 0;
     let isConnected = false;
     let isConnecting = false;
     let batteryLevel = null;
@@ -671,7 +656,7 @@
     let nextBlinkAt = 0;
     let lastFrameTime = 0;
 
-    // Old-TV / DVD screensaver bounce state (128x64 logical pixels)
+    // Old-TV / DVD screensaver bounce state
     let bounceX = 64;
     let bounceY = 32;
     let bounceVx = 0.68;
@@ -687,7 +672,7 @@
     let isChargerPlugged = false;
     let chargeStartedAt = 0;
 
-    // Custom GIF upload & live preview state (max 12 frames * 1024 bytes = 128x64 monochrome)
+    // Custom GIF upload & live preview state
     const MAX_UPLOAD_FRAMES = 12;
     const BLE_CHUNK_BYTES = 180;
     let selectedGifFile = null;
@@ -700,7 +685,7 @@
     let lastCustomPreviewAdvance = 0;
     let isUploadingGif = false;
 
-    // Persistent GIF Library & Sequential Custom Loop State
+    // Persistent GIF Library & Sequential Loop State
     const GIF_DB_NAME = 'MochiKeychainGifDB';
     const GIF_DB_VERSION = 1;
     const GIF_STORE_NAME = 'saved_gifs';
@@ -710,16 +695,16 @@
     let customGifLoopEntries = []; // [{ id: string, durationSec: number }]
     let isCustomLoopPlaying = false;
     let loopSlotIdx = 0;
-    let loopSlotFrames = [];
+    let loopCachedSlots = []; // Pre-decoded array of frame arrays per loop slot
     let loopSlotFrameIdx = 0;
     let loopSlotStartedAt = 0;
     let lastLoopFrameAdvance = 0;
-    let isLoadingLoopSlot = false;
 
     // =========================================================================
     // DOM References
     // =========================================================================
     const oledFrame = document.getElementById('oledFrame');
+    const invertBtn = document.getElementById('invertBtn');
     const statusDot = document.getElementById('statusDot');
     const statusText = document.getElementById('statusText');
     const batteryBadge = document.getElementById('batteryBadge');
@@ -731,7 +716,6 @@
     const disconnectBtn = document.getElementById('disconnectBtn');
     const activeModeLabel = document.getElementById('activeModeLabel');
     const plugSimBtn = document.getElementById('plugSimBtn');
-    const invertColorsBtn = document.getElementById('invertColorsBtn');
     const mouthToggleBtn = document.getElementById('mouthToggleBtn');
     const speedSlider = document.getElementById('speedSlider');
     const speedValueLabel = document.getElementById('speedValueLabel');
@@ -752,56 +736,11 @@
     const scanAllBleToggle = document.getElementById('scanAllBleToggle');
     const saveCurrentGifBtn = document.getElementById('saveCurrentGifBtn');
     const savedGifList = document.getElementById('savedGifList');
-    const savedGifEmptyText = document.getElementById('savedGifEmptyText');
     const customLoopCountBadge = document.getElementById('customLoopCountBadge');
     const customLoopItems = document.getElementById('customLoopItems');
-    const customLoopEmptyText = document.getElementById('customLoopEmptyText');
     const toggleCustomLoopBtn = document.getElementById('toggleCustomLoopBtn');
     const uploadCustomLoopBtn = document.getElementById('uploadCustomLoopBtn');
     const clearCustomLoopBtn = document.getElementById('clearCustomLoopBtn');
-
-    function getFgColor() {
-      return invertColors ? DEFAULT_SCREEN_BG_COLOR : DEFAULT_PHOSPHOR_COLOR;
-    }
-
-    function getBgColor() {
-      return invertColors ? '#eef6ff' : DEFAULT_SCREEN_BG_COLOR;
-    }
-
-    function syncInvertVisuals() {
-      if (oledFrame) {
-        oledFrame.classList.toggle('oled-screen', !invertColors);
-        oledFrame.classList.toggle('oled-screen-inverted', invertColors);
-      }
-      if (mochiCanvas) {
-        mochiCanvas.classList.toggle('oled-glow', !invertColors);
-        mochiCanvas.classList.toggle('oled-glow-inverted', invertColors);
-      }
-      if (invertColorsBtn) {
-        invertColorsBtn.setAttribute('aria-pressed', String(invertColors));
-        if (invertColors) {
-          invertColorsBtn.textContent = 'Invert: On';
-          invertColorsBtn.className =
-            'shrink-0 rounded-lg border border-blue-400/60 bg-blue-500/25 px-2.5 py-1 text-xs font-semibold text-blue-100 transition hover:bg-blue-500/35 active:scale-[0.98]';
-        } else {
-          invertColorsBtn.textContent = 'Invert: Off';
-          invertColorsBtn.className =
-            'shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.98]';
-        }
-      }
-    }
-
-    async function toggleInvertColors() {
-      invertColors = !invertColors;
-      syncInvertVisuals();
-      if (isConnected && bleCharacteristic) {
-        await writeTextCommand(`INV:${invertColors ? 1 : 0}`);
-      }
-      showFeedback(
-        invertColors ? 'Inverted OLED preview colors.' : 'Restored standard OLED preview colors.',
-        'info'
-      );
-    }
 
     // =========================================================================
     // UI & Canvas Sizing Helpers
@@ -832,29 +771,63 @@
     function resizeMochiCanvas() {
       if (!mochiCanvas || !ctx || !oledFrame) return;
 
-      try {
-        const rect = oledFrame.getBoundingClientRect();
-        const availW = Math.max(128, rect.width - 16);
-        const availH = Math.max(64, rect.height - 16);
-        const aspect = OLED_WIDTH / OLED_HEIGHT;
+      const rect = oledFrame.getBoundingClientRect();
+      const availW = Math.max(128, (rect.width || 320) - 16);
+      const availH = Math.max(64, (rect.height || 144) - 16);
+      const aspect = OLED_WIDTH / OLED_HEIGHT;
 
-        let cssW = Math.min(availW, 340);
-        let cssH = cssW / aspect;
-        if (cssH > availH) {
-          cssH = availH;
-          cssW = cssH * aspect;
+      let cssW = Math.min(availW, 320);
+      let cssH = cssW / aspect;
+      if (cssH > availH) {
+        cssH = availH;
+        cssW = cssH * aspect;
+      }
+
+      const targetCssW = Math.max(128, Math.round(cssW));
+      const targetCssH = Math.max(64, Math.round(cssH));
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      mochiCanvas.style.width = `${targetCssW}px`;
+      mochiCanvas.style.height = `${targetCssH}px`;
+      mochiCanvas.width = Math.max(OLED_WIDTH, Math.round(OLED_WIDTH * dpr));
+      mochiCanvas.height = Math.max(OLED_HEIGHT, Math.round(OLED_HEIGHT * dpr));
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(mochiCanvas.width / OLED_WIDTH, mochiCanvas.height / OLED_HEIGHT);
+      ctx.imageSmoothingEnabled = false;
+    }
+
+    function syncInvertVisuals() {
+      if (oledFrame) {
+        oledFrame.classList.toggle('inverted', invertColors);
+      }
+      if (invertBtn) {
+        invertBtn.setAttribute('aria-pressed', String(invertColors));
+        invertBtn.textContent = invertColors ? 'Invert: On' : 'Invert: Off';
+        if (invertColors) {
+          invertBtn.className =
+            'shrink-0 rounded-lg border border-amber-400/60 bg-amber-400/20 px-2.5 py-1 text-xs font-semibold text-amber-200 transition hover:bg-amber-400/30 active:scale-[0.98]';
+        } else {
+          invertBtn.className =
+            'shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 active:scale-[0.98]';
         }
+      }
+    }
 
-        const dpr = Math.min(window.devicePixelRatio || 1, 3);
-        mochiCanvas.style.width = `${Math.round(cssW)}px`;
-        mochiCanvas.style.height = `${Math.round(cssH)}px`;
-        mochiCanvas.width = Math.round(OLED_WIDTH * dpr);
-        mochiCanvas.height = Math.round(OLED_HEIGHT * dpr);
+    async function toggleInvertColors() {
+      invertColors = !invertColors;
+      syncInvertVisuals();
 
-        ctx.setTransform(mochiCanvas.width / OLED_WIDTH, 0, 0, mochiCanvas.height / OLED_HEIGHT, 0, 0);
-        ctx.imageSmoothingEnabled = false;
-      } catch (err) {
-        showFeedback(`Canvas resize error: ${err.message}`, 'error');
+      if (isConnected && bleCharacteristic) {
+        const sent = await writeTextCommand(`INV:${invertColors ? 1 : 0}`);
+        if (sent) {
+          showFeedback(
+            `Sent color inversion (${invertColors ? 'ON' : 'OFF'}) to ${bleDevice.name || NAME_PREFIX}.`,
+            'success'
+          );
+        }
+      } else {
+        showFeedback(`Color inversion ${invertColors ? 'enabled' : 'disabled'} in preview.`, 'info');
       }
     }
 
@@ -974,7 +947,8 @@
         if (isChargerPlugged) {
           activeModeLabel.textContent = '⚡ Charging Blush';
         } else if (isCustomLoopPlaying && customGifLoopEntries.length > 0) {
-          activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${customGifLoopEntries.length}`;
+          const curEntry = customGifLoopEntries[loopSlotIdx % customGifLoopEntries.length];
+          activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${customGifLoopEntries.length} (${sanitizeLoopDuration(curEntry.durationSec).toFixed(1)}s)`;
         } else if (isCustomGifPlaying && preparedGifFrames.length > 0) {
           activeModeLabel.textContent = `Custom GIF (${preparedGifFrames.length}f)`;
         } else {
@@ -995,8 +969,6 @@
         }
       }
 
-      syncInvertVisuals();
-
       if (mouthToggleBtn) {
         mouthToggleBtn.setAttribute('aria-pressed', String(showMouth));
         if (showMouth) {
@@ -1011,7 +983,7 @@
       }
 
       document.querySelectorAll('.cmd-btn').forEach((btn) => {
-        const isMatch = !isCustomGifPlaying && !isCustomLoopPlaying && btn.id === `cmd-${selectedCmd}`;
+        const isMatch = btn.id === `cmd-${selectedCmd}`;
         if (isMatch) {
           btn.className =
             'cmd-btn group flex items-center justify-between rounded-xl border border-blue-500/50 bg-blue-500/15 p-3.5 text-left transition hover:bg-blue-500/25 active:scale-[0.99]';
@@ -1026,7 +998,6 @@
       isChargerPlugged = !isChargerPlugged;
       if (isChargerPlugged) {
         isCustomLoopPlaying = false;
-        isCustomGifPlaying = false;
         chargeStartedAt = performance.now();
         previewLookX = 0;
         previewTargetX = 0;
@@ -1036,16 +1007,15 @@
         if (isConnected && bleCharacteristic) {
           await writeCommandByte('D');
         }
-        renderSavedGifsAndLoopUI();
         showFeedback('Charger plugged in: transitioning from normal face to blush + squiggly mouth!', 'success');
       } else {
         configurePreviewForCommand(selectedCmd);
         if (isConnected && bleCharacteristic) {
           await writeCommandByte(selectedCmd);
         }
-        renderSavedGifsAndLoopUI();
         showFeedback(`Charger unplugged: returned to ${COMMAND_META[selectedCmd].short}.`, 'info');
       }
+      renderSavedGifsAndLoopUI();
       updateCustomGifControls();
       updateActiveButtonUI();
     }
@@ -1068,7 +1038,7 @@
     async function handleSpeedCommit(val) {
       handleSpeedInput(val);
       if (isConnected && bleCharacteristic) {
-        const sent = await writeCommandByte(`S${animSpeed.toFixed(2)}`);
+        const sent = await writeTextCommand(`S${animSpeed.toFixed(2)}`);
         if (sent) {
           showFeedback(`Sent speed ${animSpeed.toFixed(2)}× to ${bleDevice.name || NAME_PREFIX}.`, 'success');
         }
@@ -1078,7 +1048,7 @@
     }
 
     // =========================================================================
-    // Web Bluetooth Handlers & Hardware State Sync
+    // Web Bluetooth Handlers
     // =========================================================================
     function handleHardwareNotify(event) {
       const val = event && event.target && event.target.value;
@@ -1086,7 +1056,6 @@
       const text = new TextDecoder().decode(val).trim();
       if (!text) return;
 
-      hwLastSyncAt = performance.now();
       const parts = text.split(':');
       const tag = parts[0].toUpperCase();
 
@@ -1106,43 +1075,34 @@
       } else if (tag === 'SPD' || tag === 'SPEED' || tag === 'S') {
         const sp = parseFloat(parts[1]);
         if (!Number.isNaN(sp)) {
-          hwSyncedSpeed = Math.min(2.5, Math.max(0.25, sp));
-          animSpeed = hwSyncedSpeed;
+          animSpeed = Math.min(2.5, Math.max(0.25, sp));
           if (speedSlider) speedSlider.value = animSpeed.toFixed(2);
           if (speedValueLabel) speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
         }
       } else if (tag === 'CHG' || tag === 'CHARGING') {
         const chg = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
-        hwSyncedCharging = chg;
         isChargerPlugged = chg;
         if (chg) {
           isCustomGifPlaying = false;
           isCustomLoopPlaying = false;
           chargeStartedAt = performance.now();
         }
-        renderSavedGifsAndLoopUI();
         updateActiveButtonUI();
         updateCustomGifControls();
+      } else if (tag === 'INV' || tag === 'INVERT') {
+        invertColors = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
+        syncInvertVisuals();
       } else if (tag === 'GIF' || tag === 'GPLAY') {
         const playing = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
-        hwSyncedGifPlaying = playing;
         if (playing && preparedGifFrames.length > 0) {
           isCustomGifPlaying = true;
           isCustomLoopPlaying = false;
           isChargerPlugged = false;
-          customPreviewFrameIdx = 0;
-          lastCustomPreviewAdvance = performance.now();
         } else if (!playing) {
           isCustomGifPlaying = false;
         }
-        renderSavedGifsAndLoopUI();
         updateActiveButtonUI();
         updateCustomGifControls();
-      } else if (tag === 'INV' || tag === 'INVERT') {
-        const inv = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
-        hwSyncedInvert = inv;
-        invertColors = inv;
-        syncInvertVisuals();
       } else if (tag === 'BAT' || tag === 'B') {
         const bat = parseInt(parts[1], 10);
         if (!Number.isNaN(bat)) {
@@ -1150,7 +1110,6 @@
           updateBatteryUI();
         }
       } else if (tag === 'STATE') {
-        // Format STATE:<cmd>:<speed>:<charging>:<gifPlaying>[:<invert>]
         if (parts[1] && COMMAND_META[parts[1].toUpperCase()]) {
           const m = parts[1].toUpperCase();
           hwSyncedMode = m;
@@ -1160,34 +1119,22 @@
         if (parts[2] !== undefined) {
           const sp = parseFloat(parts[2]);
           if (!Number.isNaN(sp)) {
-            hwSyncedSpeed = Math.min(2.5, Math.max(0.25, sp));
-            animSpeed = hwSyncedSpeed;
+            animSpeed = Math.min(2.5, Math.max(0.25, sp));
             if (speedSlider) speedSlider.value = animSpeed.toFixed(2);
             if (speedValueLabel) speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
           }
         }
         if (parts[3] !== undefined) {
-          const chg = parts[3] === '1' || parts[3].toLowerCase() === 'true';
-          hwSyncedCharging = chg;
-          isChargerPlugged = chg;
+          isChargerPlugged = parts[3] === '1' || parts[3].toLowerCase() === 'true';
         }
         if (parts[4] !== undefined) {
           const gp = parts[4] === '1' || parts[4].toLowerCase() === 'true';
-          hwSyncedGifPlaying = gp;
-          if (gp && preparedGifFrames.length > 0) {
-            isCustomGifPlaying = true;
-            isCustomLoopPlaying = false;
-          } else if (!gp) {
-            isCustomGifPlaying = false;
-          }
+          isCustomGifPlaying = gp && preparedGifFrames.length > 0;
         }
         if (parts[5] !== undefined) {
-          const inv = parts[5] === '1' || parts[5].toLowerCase() === 'true';
-          hwSyncedInvert = inv;
-          invertColors = inv;
+          invertColors = parts[5] === '1' || parts[5].toLowerCase() === 'true';
           syncInvertVisuals();
         }
-        renderSavedGifsAndLoopUI();
         updateActiveButtonUI();
         updateCustomGifControls();
       }
@@ -1201,10 +1148,6 @@
         rxCharacteristic = null;
       }
       hwSyncedMode = null;
-      hwSyncedSpeed = null;
-      hwSyncedCharging = null;
-      hwSyncedGifPlaying = null;
-      hwSyncedInvert = null;
 
       try {
         const rxChar = await service.getCharacteristic(RX_CHARACTERISTIC_UUID);
@@ -1241,10 +1184,6 @@
       }
       batteryLevel = null;
       hwSyncedMode = null;
-      hwSyncedSpeed = null;
-      hwSyncedCharging = null;
-      hwSyncedGifPlaying = null;
-      hwSyncedInvert = null;
       updateConnectionUI();
       showFeedback('Keychain disconnected. Tap Connect Keychain to reconnect.', 'info');
     }
@@ -1310,11 +1249,14 @@
         updateConnectionUI();
         await setupHardwareStateSync(service);
         await setupBatteryMonitor(server);
-        showFeedback(`Connected to ${bleDevice.name || NAME_PREFIX}. Preview synced with keychain.`, 'success');
 
-        if (hwSyncedMode === null && !isCustomGifPlaying && !isCustomLoopPlaying) {
+        if (hwSyncedMode === null) {
           await writeCommandByte(selectedCmd);
         }
+        await writeTextCommand(`S${animSpeed.toFixed(2)}`);
+        await writeTextCommand(`INV:${invertColors ? 1 : 0}`);
+
+        showFeedback(`Connected to ${bleDevice.name || NAME_PREFIX}. Preview synced with keychain.`, 'success');
       } catch (err) {
         isConnected = false;
         isConnecting = false;
@@ -1389,7 +1331,6 @@
       isChargerPlugged = false;
       isCustomLoopPlaying = false;
       isCustomGifPlaying = false;
-      loopSlotFrames = [];
       selectedCmd = cmd;
       renderSavedGifsAndLoopUI();
       updateActiveButtonUI();
@@ -1397,7 +1338,6 @@
       configurePreviewForCommand(cmd);
 
       if (isConnected && bleCharacteristic) {
-        await writeTextCommand('GPLAY:0');
         const sent = await writeCommandByte(cmd);
         if (sent) {
           showFeedback(`Sent "${cmd}" (${COMMAND_META[cmd].short}) to ${bleDevice.name || NAME_PREFIX}.`, 'success');
@@ -1473,7 +1413,7 @@
     function sanitizeLoopDuration(val) {
       const num = parseFloat(val);
       if (Number.isNaN(num)) return 3.0;
-      return Math.min(30, Math.max(0.5, Math.round(num * 2) / 2));
+      return Math.min(30, Math.max(0.5, Math.round(num * 10) / 10));
     }
 
     function persistCustomLoopEntries() {
@@ -1572,7 +1512,8 @@
         if (isChargerPlugged) {
           activeModeLabel.textContent = '⚡ Charging Blush';
         } else if (isCustomLoopPlaying && hasLoopItems) {
-          activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${customGifLoopEntries.length}`;
+          const curEntry = customGifLoopEntries[loopSlotIdx % customGifLoopEntries.length];
+          activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${customGifLoopEntries.length} (${sanitizeLoopDuration(curEntry.durationSec).toFixed(1)}s)`;
         } else if (isCustomGifPlaying && hasFrames) {
           activeModeLabel.textContent = `Custom GIF (${preparedGifFrames.length}f)`;
         } else {
@@ -1611,9 +1552,9 @@
       previewOff.width = OLED_WIDTH;
       previewOff.height = OLED_HEIGHT;
       const pctx = previewOff.getContext('2d');
-      pctx.fillStyle = DEFAULT_SCREEN_BG_COLOR;
+      pctx.fillStyle = SCREEN_BG_COLOR;
       pctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
-      pctx.fillStyle = DEFAULT_PHOSPHOR_COLOR;
+      pctx.fillStyle = PHOSPHOR_COLOR;
 
       for (let y = 0; y < OLED_HEIGHT; y++) {
         for (let x = 0; x < OLED_WIDTH; x++) {
@@ -1675,7 +1616,7 @@
           decoder.close();
           if (frames.length > 0) return frames;
         } catch (_err) {
-          // Fall back to standard image loading below
+          // Fall back to standard image element below
         }
       }
 
@@ -1798,12 +1739,11 @@
 
       if (customLoopItems) {
         customLoopItems.innerHTML = '';
-        customLoopItems.className = 'space-y-1.5';
         if (customGifLoopEntries.length === 0) {
           const span = document.createElement('span');
           span.id = 'customLoopEmptyText';
           span.className = 'text-[11px] text-slate-400';
-          span.textContent = 'Add saved GIFs below and use each slider to pick how long it plays one after another.';
+          span.textContent = 'Add saved GIFs below and use the slider to set how long each plays in sequence.';
           customLoopItems.appendChild(span);
         } else {
           const byId = new Map(savedGifRecords.map((r) => [r.id, r]));
@@ -1811,41 +1751,20 @@
             const rec = byId.get(entry.id);
             if (!rec) return;
 
+            const durVal = sanitizeLoopDuration(entry.durationSec);
             const isCurrentSlot = isCustomLoopPlaying && loopSlotIdx === idx;
-            const currentDur = sanitizeLoopDuration(entry.durationSec);
 
             const card = document.createElement('div');
-            card.dataset.loopSlotCard = String(idx);
             card.className = isCurrentSlot
-              ? 'flex flex-col gap-1.5 rounded-lg border border-blue-400/70 bg-blue-500/15 px-2.5 py-2 text-[11px] text-slate-100 shadow-sm shadow-blue-500/10'
-              : 'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card px-2.5 py-2 text-[11px] text-slate-200';
+              ? 'flex flex-col gap-1.5 rounded-lg border border-blue-400/70 bg-blue-500/15 p-2 text-[11px] text-slate-100'
+              : 'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card p-2 text-[11px] text-slate-200';
 
-            const topRow = document.createElement('div');
-            topRow.className = 'flex items-center justify-between gap-2';
+            const topBar = document.createElement('div');
+            topBar.className = 'flex items-center justify-between gap-2';
 
-            const leftGroup = document.createElement('div');
-            leftGroup.className = 'flex min-w-0 items-center gap-1.5';
-
-            const activeBadge = document.createElement('span');
-            activeBadge.dataset.loopPlayingBadge = String(idx);
-            activeBadge.className = isCurrentSlot
-              ? 'inline-block rounded bg-blue-400/25 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-blue-200'
-              : 'hidden';
-            activeBadge.textContent = 'NOW';
-
-            const label = document.createElement('span');
-            label.className = 'truncate font-medium';
-            label.textContent = `${idx + 1}. ${rec.name || 'GIF'}`;
-
-            leftGroup.appendChild(activeBadge);
-            leftGroup.appendChild(label);
-
-            const rightGroup = document.createElement('div');
-            rightGroup.className = 'flex shrink-0 items-center gap-2';
-
-            const durReadout = document.createElement('span');
-            durReadout.className = 'w-10 text-right font-mono text-[11px] font-semibold text-blue-300';
-            durReadout.textContent = `${currentDur.toFixed(1)}s`;
+            const title = document.createElement('span');
+            title.className = 'truncate font-medium';
+            title.textContent = `${idx + 1}. ${rec.name || 'GIF'}${isCurrentSlot ? ' • Playing' : ''}`;
 
             const removeBtn = document.createElement('button');
             removeBtn.type = 'button';
@@ -1854,48 +1773,41 @@
             removeBtn.textContent = '×';
             removeBtn.onclick = () => removeLoopSlotAt(idx);
 
-            rightGroup.appendChild(durReadout);
-            rightGroup.appendChild(removeBtn);
-
-            topRow.appendChild(leftGroup);
-            topRow.appendChild(rightGroup);
+            topBar.appendChild(title);
+            topBar.appendChild(removeBtn);
 
             const sliderRow = document.createElement('div');
-            sliderRow.className = 'flex items-center gap-2';
-
-            const minHint = document.createElement('span');
-            minHint.className = 'font-mono text-[10px] text-slate-500';
-            minHint.textContent = '0.5s';
+            sliderRow.className = 'flex items-center justify-between gap-2';
 
             const durSlider = document.createElement('input');
             durSlider.type = 'range';
             durSlider.min = '0.5';
-            durSlider.max = '30.0';
+            durSlider.max = '15.0';
             durSlider.step = '0.5';
-            durSlider.value = String(currentDur.toFixed(1));
-            durSlider.title = 'Drag to choose how many seconds this GIF plays before the next one';
-            durSlider.setAttribute('aria-label', `Play duration slider in seconds for ${rec.name || 'GIF'}`);
+            durSlider.value = String(durVal);
+            durSlider.setAttribute('aria-label', `Duration in seconds for ${rec.name || 'GIF'}`);
             durSlider.className = 'h-1.5 flex-1 cursor-pointer accent-blue-400';
+
+            const durBadge = document.createElement('span');
+            durBadge.className = 'w-10 text-right font-mono text-[11px] font-semibold text-blue-300';
+            durBadge.textContent = `${durVal.toFixed(1)}s`;
+
             durSlider.oninput = (ev) => {
-              const liveDur = sanitizeLoopDuration(ev.target.value);
-              durReadout.textContent = `${liveDur.toFixed(1)}s`;
-              customGifLoopEntries[idx].durationSec = liveDur;
+              const v = sanitizeLoopDuration(ev.target.value);
+              durBadge.textContent = `${v.toFixed(1)}s`;
+              customGifLoopEntries[idx].durationSec = v;
+              updateActiveButtonUI();
             };
             durSlider.onchange = (ev) => {
-              const nextDur = sanitizeLoopDuration(ev.target.value);
-              durReadout.textContent = `${nextDur.toFixed(1)}s`;
-              updateLoopSlotDuration(idx, nextDur);
+              const v = sanitizeLoopDuration(ev.target.value);
+              durBadge.textContent = `${v.toFixed(1)}s`;
+              updateLoopSlotDuration(idx, v);
             };
 
-            const maxHint = document.createElement('span');
-            maxHint.className = 'font-mono text-[10px] text-slate-500';
-            maxHint.textContent = '30s';
-
-            sliderRow.appendChild(minHint);
             sliderRow.appendChild(durSlider);
-            sliderRow.appendChild(maxHint);
+            sliderRow.appendChild(durBadge);
 
-            card.appendChild(topRow);
+            card.appendChild(topBar);
             card.appendChild(sliderRow);
             customLoopItems.appendChild(card);
           });
@@ -1903,24 +1815,6 @@
       }
 
       updateCustomGifControls();
-    }
-
-    function highlightActiveLoopSlotUI() {
-      if (!customLoopItems) return;
-      customLoopItems.querySelectorAll('[data-loop-slot-card]').forEach((card) => {
-        const slotIndex = parseInt(card.getAttribute('data-loop-slot-card'), 10);
-        const isCurrent = isCustomLoopPlaying && slotIndex === loopSlotIdx;
-        card.className = isCurrent
-          ? 'flex flex-col gap-1.5 rounded-lg border border-blue-400/70 bg-blue-500/15 px-2.5 py-2 text-[11px] text-slate-100 shadow-sm shadow-blue-500/10'
-          : 'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card px-2.5 py-2 text-[11px] text-slate-200';
-      });
-      customLoopItems.querySelectorAll('[data-loop-playing-badge]').forEach((badge) => {
-        const slotIndex = parseInt(badge.getAttribute('data-loop-playing-badge'), 10);
-        const isCurrent = isCustomLoopPlaying && slotIndex === loopSlotIdx;
-        badge.className = isCurrent
-          ? 'inline-block rounded bg-blue-400/25 px-1.5 py-0.2 font-mono text-[10px] font-semibold text-blue-200'
-          : 'hidden';
-      });
     }
 
     async function initPersistentGifLibrary() {
@@ -1984,9 +1878,6 @@
           customPreviewFrameIdx = 0;
           updateCustomGifControls();
         }
-        if (isCustomLoopPlaying && customGifLoopEntries[loopSlotIdx]?.id === id) {
-          await loadLoopSlotFrames(loopSlotIdx);
-        }
         showFeedback(`Saved threshold ${clamped} for "${savedGifRecords[idx].name}".`, 'info');
       } catch (err) {
         showFeedback(`Failed to save threshold: ${err.message}`, 'error');
@@ -1995,10 +1886,7 @@
 
     async function sendGifFramesToMochi(frames, statusLabel) {
       if (!Array.isArray(frames) || frames.length === 0) return false;
-
-      if (!isConnected || !bleCharacteristic) {
-        return false;
-      }
+      if (!isConnected || !bleCharacteristic) return false;
 
       try {
         isUploadingGif = true;
@@ -2021,9 +1909,7 @@
             await writeBinaryChunk(chunk);
             await new Promise((r) => setTimeout(r, 4));
 
-            const overallProgress = Math.round(
-              (((f + offset / bytes.length) / totalFrames) * 100)
-            );
+            const overallProgress = Math.round(((f + offset / bytes.length) / totalFrames) * 100);
             if (gifUploadProgressBar) gifUploadProgressBar.style.width = `${overallProgress}%`;
             if (gifUploadProgressText) {
               gifUploadProgressText.textContent = `Sending ${statusLabel} (${f + 1}/${totalFrames}, ${overallProgress}%)...`;
@@ -2072,7 +1958,6 @@
         preparedGifFrames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, gifThreshold);
         isChargerPlugged = false;
         isCustomLoopPlaying = false;
-        loopSlotFrames = [];
         isCustomGifPlaying = preparedGifFrames.length > 0;
         customPreviewFrameIdx = 0;
         lastCustomPreviewAdvance = performance.now();
@@ -2085,7 +1970,7 @@
             await sendGifFramesToMochi(preparedGifFrames, rec.name);
           } else {
             showFeedback(
-              `Loaded "${rec.name}" (${preparedGifFrames.length} frame(s), threshold ${gifThreshold}) in preview. Connect Keychain to send to hardware.`,
+              `Loaded "${rec.name}" (${preparedGifFrames.length} frame(s), threshold ${gifThreshold}) in preview.`,
               'info'
             );
           }
@@ -2108,12 +1993,9 @@
         if (customGifLoopEntries.length === 0) {
           isCustomLoopPlaying = false;
           loopSlotIdx = 0;
-          loopSlotFrames = [];
+          loopCachedSlots = [];
         } else {
           loopSlotIdx = loopSlotIdx % customGifLoopEntries.length;
-          if (isCustomLoopPlaying) {
-            await loadLoopSlotFrames(loopSlotIdx);
-          }
         }
         if (selectedGifDataUrl === rec.dataUrl) {
           selectedGifFile = null;
@@ -2137,7 +2019,7 @@
       customGifLoopEntries.push({ id, durationSec: 3.0 });
       persistCustomLoopEntries();
       renderSavedGifsAndLoopUI();
-      showFeedback(`Added "${rec.name}" (3.0s) to sequential loop (${customGifLoopEntries.length} in loop).`, 'info');
+      showFeedback(`Added "${rec.name}" (3.0s) to loop (${customGifLoopEntries.length} in queue).`, 'info');
     }
 
     function updateLoopSlotDuration(index, nextDurationSec) {
@@ -2145,6 +2027,7 @@
       const clamped = sanitizeLoopDuration(nextDurationSec);
       customGifLoopEntries[index].durationSec = clamped;
       persistCustomLoopEntries();
+      updateActiveButtonUI();
       const rec = savedGifRecords.find((r) => r.id === customGifLoopEntries[index].id);
       const label = rec ? rec.name : `GIF #${index + 1}`;
       showFeedback(`Set "${label}" play time to ${clamped.toFixed(1)}s before next GIF.`, 'info');
@@ -2157,14 +2040,11 @@
       if (customGifLoopEntries.length === 0) {
         isCustomLoopPlaying = false;
         loopSlotIdx = 0;
-        loopSlotFrames = [];
+        loopCachedSlots = [];
       } else {
         loopSlotIdx = loopSlotIdx % customGifLoopEntries.length;
         loopSlotFrameIdx = 0;
         loopSlotStartedAt = performance.now();
-        if (isCustomLoopPlaying) {
-          loadLoopSlotFrames(loopSlotIdx);
-        }
       }
       renderSavedGifsAndLoopUI();
       updateActiveButtonUI();
@@ -2174,7 +2054,7 @@
       customGifLoopEntries = [];
       isCustomLoopPlaying = false;
       loopSlotIdx = 0;
-      loopSlotFrames = [];
+      loopCachedSlots = [];
       loopSlotFrameIdx = 0;
       persistCustomLoopEntries();
       renderSavedGifsAndLoopUI();
@@ -2182,38 +2062,34 @@
       showFeedback('Cleared sequential GIF loop.', 'info');
     }
 
-    async function loadLoopSlotFrames(slotIndex) {
-      if (customGifLoopEntries.length === 0) return [];
-      const idx = ((slotIndex % customGifLoopEntries.length) + customGifLoopEntries.length) % customGifLoopEntries.length;
-      const entry = customGifLoopEntries[idx];
-      const rec = savedGifRecords.find((r) => r.id === entry.id);
-      if (!rec) return [];
-      const t = typeof rec.threshold === 'number' ? rec.threshold : 135;
-      const frames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, t);
-      if (!isCustomLoopPlaying) return frames;
-      loopSlotIdx = idx;
-      loopSlotFrames = frames;
-      loopSlotFrameIdx = 0;
-      loopSlotStartedAt = performance.now();
-      lastLoopFrameAdvance = performance.now();
-      highlightActiveLoopSlotUI();
-      updateActiveButtonUI();
-      return frames;
+    async function predecodeAllLoopSlots() {
+      const byId = new Map(savedGifRecords.map((r) => [r.id, r]));
+      const decoded = [];
+      for (const entry of customGifLoopEntries) {
+        const rec = byId.get(entry.id);
+        if (!rec) {
+          decoded.push([]);
+          continue;
+        }
+        const t = typeof rec.threshold === 'number' ? rec.threshold : 135;
+        const frames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, t);
+        decoded.push(frames);
+      }
+      return decoded;
     }
 
     async function buildFramesForCustomLoop() {
-      const byId = new Map(savedGifRecords.map((r) => [r.id, r]));
+      const slots = loopCachedSlots.length === customGifLoopEntries.length
+        ? loopCachedSlots
+        : await predecodeAllLoopSlots();
       const combined = [];
 
-      for (const entry of customGifLoopEntries) {
+      for (let i = 0; i < customGifLoopEntries.length; i++) {
         if (combined.length >= MAX_UPLOAD_FRAMES) break;
-        const rec = byId.get(entry.id);
-        if (!rec) continue;
-        const t = typeof rec.threshold === 'number' ? rec.threshold : 135;
-        const frames = await extractFramesFromSource(rec.dataUrl, rec.mimeType, t);
+        const frames = slots[i] || [];
         if (frames.length === 0) continue;
-        const targetMs = Math.max(500, sanitizeLoopDuration(entry.durationSec) * 1000);
-        const perFrameDelay = Math.max(40, Math.min(2000, Math.round(targetMs / frames.length)));
+        const targetMs = Math.max(500, sanitizeLoopDuration(customGifLoopEntries[i].durationSec) * 1000);
+        const perFrameDelay = Math.max(40, Math.round(targetMs / Math.max(1, frames.length)));
         for (const f of frames) {
           if (combined.length >= MAX_UPLOAD_FRAMES) break;
           combined.push({
@@ -2233,34 +2109,40 @@
       if (!isCustomLoopPlaying) {
         try {
           isCustomGifPlaying = false;
-          isCustomLoopPlaying = true;
           isChargerPlugged = false;
-          renderSavedGifsAndLoopUI();
-          const frames = await loadLoopSlotFrames(0);
-          if (frames.length === 0) {
-            isCustomLoopPlaying = false;
-            showFeedback('No frames available in sequential loop.', 'error');
-            renderSavedGifsAndLoopUI();
-            updateCustomGifControls();
+          const slots = await predecodeAllLoopSlots();
+          const hasAny = slots.some((arr) => Array.isArray(arr) && arr.length > 0);
+          if (!hasAny) {
+            showFeedback('No valid frames found in loop items.', 'error');
             return;
           }
-          highlightActiveLoopSlotUI();
+          loopCachedSlots = slots;
+          loopSlotIdx = 0;
+          while (loopSlotIdx < loopCachedSlots.length && (!loopCachedSlots[loopSlotIdx] || loopCachedSlots[loopSlotIdx].length === 0)) {
+            loopSlotIdx++;
+          }
+          if (loopSlotIdx >= loopCachedSlots.length) loopSlotIdx = 0;
+          loopSlotFrameIdx = 0;
+          const now = performance.now();
+          loopSlotStartedAt = now;
+          lastLoopFrameAdvance = now;
+          isCustomLoopPlaying = true;
+          renderSavedGifsAndLoopUI();
           updateCustomGifControls();
           updateActiveButtonUI();
-          const firstEntry = customGifLoopEntries[0];
+
+          const firstEntry = customGifLoopEntries[loopSlotIdx];
           const firstRec = savedGifRecords.find((r) => r.id === firstEntry.id);
           showFeedback(
-            `Sequential loop started (${customGifLoopEntries.length} GIFs): "${(firstRec && firstRec.name) || 'GIF 1'}" for ${sanitizeLoopDuration(firstEntry.durationSec).toFixed(1)}s.`,
+            `Playing sequential loop: "${(firstRec && firstRec.name) || 'GIF 1'}" for ${sanitizeLoopDuration(firstEntry.durationSec).toFixed(1)}s.`,
             'success'
           );
         } catch (err) {
           isCustomLoopPlaying = false;
-          renderSavedGifsAndLoopUI();
-          showFeedback(`Failed to start sequential loop: ${err.message}`, 'error');
+          showFeedback(`Failed to start loop: ${err.message}`, 'error');
         }
       } else {
         isCustomLoopPlaying = false;
-        loopSlotFrames = [];
         renderSavedGifsAndLoopUI();
         updateCustomGifControls();
         updateActiveButtonUI();
@@ -2275,7 +2157,6 @@
         if (loopFrames.length === 0) return;
         preparedGifFrames = loopFrames;
         isCustomLoopPlaying = false;
-        loopSlotFrames = [];
         isCustomGifPlaying = true;
         customPreviewFrameIdx = 0;
         lastCustomPreviewAdvance = performance.now();
@@ -2301,7 +2182,6 @@
         selectedGifDataUrl = await readFileAsDataUrl(file);
         preparedGifFrames = await extractFramesFromSource(file, selectedGifType, gifThreshold);
         isCustomLoopPlaying = false;
-        loopSlotFrames = [];
         customPreviewFrameIdx = 0;
         lastCustomPreviewAdvance = performance.now();
         isCustomGifPlaying = preparedGifFrames.length > 0;
@@ -2361,7 +2241,6 @@
 
       if (!isConnected || !bleCharacteristic) {
         isCustomLoopPlaying = false;
-        loopSlotFrames = [];
         isCustomGifPlaying = true;
         customPreviewFrameIdx = 0;
         lastCustomPreviewAdvance = performance.now();
@@ -2376,11 +2255,9 @@
       }
 
       isCustomLoopPlaying = false;
-      loopSlotFrames = [];
       isCustomGifPlaying = true;
       customPreviewFrameIdx = 0;
       lastCustomPreviewAdvance = performance.now();
-      renderSavedGifsAndLoopUI();
       const label = (selectedGifFile && selectedGifFile.name) || 'Custom GIF';
       await sendGifFramesToMochi(preparedGifFrames, label);
     }
@@ -2390,8 +2267,6 @@
       isCustomGifPlaying = !isCustomGifPlaying;
       if (isCustomGifPlaying) {
         isCustomLoopPlaying = false;
-        isChargerPlugged = false;
-        loopSlotFrames = [];
       }
       customPreviewFrameIdx = 0;
       lastCustomPreviewAdvance = performance.now();
@@ -2414,7 +2289,6 @@
       selectedGifDataUrl = null;
       isCustomGifPlaying = false;
       isCustomLoopPlaying = false;
-      loopSlotFrames = [];
       customPreviewFrameIdx = 0;
       if (gifFileName) gifFileName.textContent = 'Choose .gif, .png, or .jpg...';
       if (gifFileInput) gifFileInput.value = '';
@@ -2432,8 +2306,8 @@
 
     window.selectCommand = selectCommand;
     window.toggleChargerSimulation = toggleChargerSimulation;
-    window.toggleInvertColors = toggleInvertColors;
     window.toggleMouthPreview = toggleMouthPreview;
+    window.toggleInvertColors = toggleInvertColors;
     window.handleSpeedInput = handleSpeedInput;
     window.handleSpeedCommit = handleSpeedCommit;
     window.handleConnectClick = handleConnectClick;
@@ -2548,14 +2422,11 @@
       ctx.fill();
     }
 
-    function drawSingleEyeCanvas(cx, cy, mood, blinkStep, isLeft, now) {
+    function drawSingleEyeCanvas(cx, cy, mood, blinkStep, isLeft, now, fgColor, bgColor) {
       if (!ctx) return;
-      const fg = getFgColor();
-      const bg = getBgColor();
-
       ctx.save();
-      ctx.strokeStyle = fg;
-      ctx.fillStyle = fg;
+      ctx.strokeStyle = fgColor;
+      ctx.fillStyle = fgColor;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
 
@@ -2625,7 +2496,7 @@
         ctx.translate(cx, cy + tremor);
         fillRoundedRectPath(-13, -10, 26, 20, 6);
 
-        ctx.fillStyle = bg;
+        ctx.fillStyle = bgColor;
         ctx.beginPath();
         if (isLeft) {
           ctx.moveTo(-15, -14);
@@ -2639,7 +2510,7 @@
         ctx.closePath();
         ctx.fill();
 
-        ctx.strokeStyle = fg;
+        ctx.strokeStyle = fgColor;
         ctx.lineWidth = 2.4;
         ctx.beginPath();
         if (isLeft) {
@@ -2771,13 +2642,13 @@
 
       ctx.translate(cx, cy);
 
-      if (previewBlinkStep === 2) {
+      if (blinkStep === 2) {
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.moveTo(-11, 0);
         ctx.lineTo(11, 0);
         ctx.stroke();
-      } else if (previewBlinkStep === 1) {
+      } else if (blinkStep === 1) {
         fillRoundedRectPath(-13, -7, 26, 14, 4);
       } else {
         fillRoundedRectPath(-13, -16, 26, 32, 8);
@@ -2786,13 +2657,12 @@
       ctx.restore();
     }
 
-    function drawMouthCanvas(mood, lookOffsetX, eyeCy, now, faceCenterX = 64) {
+    function drawMouthCanvas(mood, lookOffsetX, eyeCy, now, fgColor, faceCenterX = 64) {
       if (!ctx || !showMouth) return;
-      const fg = getFgColor();
 
       ctx.save();
-      ctx.strokeStyle = fg;
-      ctx.fillStyle = fg;
+      ctx.strokeStyle = fgColor;
+      ctx.fillStyle = fgColor;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.lineWidth = 1.8;
@@ -2917,46 +2787,38 @@
       ctx.restore();
     }
 
-    function drawBitmapFrameToCanvas(frameCanvas) {
+    function drawFrameCanvasWithInvert(frameCanvas) {
       if (!ctx || !frameCanvas) return;
-      if (!invertColors) {
-        ctx.drawImage(frameCanvas, 0, 0, OLED_WIDTH, OLED_HEIGHT);
-        return;
+      ctx.save();
+      ctx.drawImage(frameCanvas, 0, 0, OLED_WIDTH, OLED_HEIGHT);
+      if (invertColors) {
+        ctx.globalCompositeOperation = 'difference';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
       }
-
-      // Convert bright phosphor pixels on the offscreen frame into dark pixels on light background
-      const temp = document.createElement('canvas');
-      temp.width = OLED_WIDTH;
-      temp.height = OLED_HEIGHT;
-      const tctx = temp.getContext('2d');
-      tctx.drawImage(frameCanvas, 0, 0, OLED_WIDTH, OLED_HEIGHT);
-      const img = tctx.getImageData(0, 0, OLED_WIDTH, OLED_HEIGHT);
-      const data = img.data;
-      const fgRgb = [15, 23, 42];
-      const bgRgb = [238, 246, 255];
-
-      for (let i = 0; i < data.length; i += 4) {
-        const isLit = data[i] > 120 || data[i + 1] > 120 || data[i + 2] > 120;
-        const rgb = isLit ? fgRgb : bgRgb;
-        data[i] = rgb[0];
-        data[i + 1] = rgb[1];
-        data[i + 2] = rgb[2];
-        data[i + 3] = 255;
-      }
-      tctx.putImageData(img, 0, 0);
-      ctx.drawImage(temp, 0, 0, OLED_WIDTH, OLED_HEIGHT);
+      ctx.restore();
     }
 
     function renderPreviewFrame(now) {
-      if (!ctx) return;
+      if (!ctx) {
+        requestAnimationFrame(renderPreviewFrame);
+        return;
+      }
 
       try {
+        if (!mochiCanvas.width || !mochiCanvas.height) {
+          resizeMochiCanvas();
+        }
+
         const rawDelta = lastFrameTime ? Math.min(100, Math.max(0, now - lastFrameTime)) : 16.67;
         lastFrameTime = now;
         const stepScale = (rawDelta / 16.67) * animSpeed;
         const activeMood = isChargerPlugged ? 'D' : previewMood;
 
-        if (!isChargerPlugged && !isCustomGifPlaying && !isCustomLoopPlaying && selectedCmd === '0' && now >= nextRandomAt) {
+        const bgColor = invertColors ? PHOSPHOR_COLOR : SCREEN_BG_COLOR;
+        const fgColor = invertColors ? SCREEN_BG_COLOR : PHOSPHOR_COLOR;
+
+        if (!isChargerPlugged && selectedCmd === '0' && now >= nextRandomAt) {
           const roll = Math.random();
           if (roll < 0.26) {
             previewMood = '1';
@@ -3083,52 +2945,43 @@
           previewLookY = Math.max(previewTargetY, previewLookY - lookStepY);
         }
 
-        ctx.fillStyle = getBgColor();
+        ctx.fillStyle = bgColor;
         ctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
 
-        if (isCustomLoopPlaying && customGifLoopEntries.length > 0) {
-          if (loopSlotFrames.length > 0) {
-            const safeIdx = loopSlotIdx % customGifLoopEntries.length;
-            const activeEntry = customGifLoopEntries[safeIdx];
-            const slotDurationMs = Math.max(500, sanitizeLoopDuration(activeEntry.durationSec) * 1000);
-            if (!loopSlotStartedAt) loopSlotStartedAt = now;
+        if (isCustomLoopPlaying && customGifLoopEntries.length > 0 && loopCachedSlots.length > 0) {
+          const slotCount = customGifLoopEntries.length;
+          const curIdx = loopSlotIdx % slotCount;
+          const activeEntry = customGifLoopEntries[curIdx];
+          const slotDurationMs = Math.max(500, sanitizeLoopDuration(activeEntry.durationSec) * 1000);
+          if (!loopSlotStartedAt) loopSlotStartedAt = now;
 
-            if (now - loopSlotStartedAt >= slotDurationMs) {
-              const nextIdx = (safeIdx + 1) % customGifLoopEntries.length;
-              loopSlotIdx = nextIdx;
-              loopSlotFrameIdx = 0;
-              loopSlotStartedAt = now;
-              lastLoopFrameAdvance = now;
-              highlightActiveLoopSlotUI();
-              updateActiveButtonUI();
-
-              const nextEntry = customGifLoopEntries[nextIdx];
-              const nextRec = savedGifRecords.find((r) => r.id === nextEntry.id);
-              if (nextRec && !isLoadingLoopSlot) {
-                isLoadingLoopSlot = true;
-                const t = typeof nextRec.threshold === 'number' ? nextRec.threshold : 135;
-                extractFramesFromSource(nextRec.dataUrl, nextRec.mimeType, t)
-                  .then((frames) => {
-                    if (isCustomLoopPlaying && loopSlotIdx === nextIdx) {
-                      loopSlotFrames = frames;
-                      loopSlotFrameIdx = 0;
-                      lastLoopFrameAdvance = performance.now();
-                    }
-                  })
-                  .finally(() => {
-                    isLoadingLoopSlot = false;
-                  });
+          if (now - loopSlotStartedAt >= slotDurationMs && slotCount > 1) {
+            let nextIdx = (curIdx + 1) % slotCount;
+            for (let attempts = 0; attempts < slotCount; attempts++) {
+              const candidate = (curIdx + 1 + attempts) % slotCount;
+              if (Array.isArray(loopCachedSlots[candidate]) && loopCachedSlots[candidate].length > 0) {
+                nextIdx = candidate;
+                break;
               }
             }
+            loopSlotIdx = nextIdx;
+            loopSlotFrameIdx = 0;
+            loopSlotStartedAt = now;
+            lastLoopFrameAdvance = now;
+            renderSavedGifsAndLoopUI();
+            updateActiveButtonUI();
+          }
 
-            const frameObj = loopSlotFrames[loopSlotFrameIdx % loopSlotFrames.length];
-            const stepDelay = Math.max(25, (frameObj.delayMs || 120) / animSpeed);
+          const activeFrames = loopCachedSlots[loopSlotIdx % loopCachedSlots.length] || [];
+          if (activeFrames.length > 0) {
+            const frameObj = activeFrames[loopSlotFrameIdx % activeFrames.length];
+            const stepDelay = Math.max(30, (frameObj.delayMs || 120) / animSpeed);
             if (now - lastLoopFrameAdvance >= stepDelay) {
               lastLoopFrameAdvance = now;
-              loopSlotFrameIdx = (loopSlotFrameIdx + 1) % loopSlotFrames.length;
+              loopSlotFrameIdx = (loopSlotFrameIdx + 1) % activeFrames.length;
             }
             if (frameObj && frameObj.canvas) {
-              drawBitmapFrameToCanvas(frameObj.canvas);
+              drawFrameCanvasWithInvert(frameObj.canvas);
             }
           }
           requestAnimationFrame(renderPreviewFrame);
@@ -3137,13 +2990,13 @@
 
         if (isCustomGifPlaying && preparedGifFrames.length > 0) {
           const frameObj = preparedGifFrames[customPreviewFrameIdx % preparedGifFrames.length];
-          const stepDelay = Math.max(25, (frameObj.delayMs || 120) / animSpeed);
+          const stepDelay = Math.max(30, (frameObj.delayMs || 120) / animSpeed);
           if (now - lastCustomPreviewAdvance >= stepDelay) {
             lastCustomPreviewAdvance = now;
             customPreviewFrameIdx = (customPreviewFrameIdx + 1) % preparedGifFrames.length;
           }
           if (frameObj && frameObj.canvas) {
-            drawBitmapFrameToCanvas(frameObj.canvas);
+            drawFrameCanvasWithInvert(frameObj.canvas);
           }
           requestAnimationFrame(renderPreviewFrame);
           return;
@@ -3188,9 +3041,9 @@
 
           const leftCx = bounceX - halfEyeSpan;
           const rightCx = bounceX + halfEyeSpan;
-          drawSingleEyeCanvas(leftCx, bounceY, '8', 0, true, now);
-          drawSingleEyeCanvas(rightCx, bounceY, '8', 0, false, now);
-          drawMouthCanvas('8', 0, bounceY, now, bounceX);
+          drawSingleEyeCanvas(leftCx, bounceY, '8', 0, true, now, fgColor, bgColor);
+          drawSingleEyeCanvas(rightCx, bounceY, '8', 0, false, now, fgColor, bgColor);
+          drawMouthCanvas('8', 0, bounceY, now, fgColor, bounceX);
         } else {
           const yOffset = activeMood === '2'
             ? Math.sin((now * animSpeed) / 240) * 1.0
@@ -3200,17 +3053,16 @@
           const leftCx = 40 + previewLookX;
           const rightCx = 88 + previewLookX;
           const eyeCy = 32 + yOffset;
-          const fg = getFgColor();
 
-          drawSingleEyeCanvas(leftCx, eyeCy, activeMood, previewBlinkStep, true, now);
-          drawSingleEyeCanvas(rightCx, eyeCy, activeMood, previewBlinkStep, false, now);
-          drawMouthCanvas(activeMood, previewLookX, eyeCy, now);
+          drawSingleEyeCanvas(leftCx, eyeCy, activeMood, previewBlinkStep, true, now, fgColor, bgColor);
+          drawSingleEyeCanvas(rightCx, eyeCy, activeMood, previewBlinkStep, false, now, fgColor, bgColor);
+          drawMouthCanvas(activeMood, previewLookX, eyeCy, now, fgColor);
 
           if (activeMood === '9') {
             const qBob = Math.sin((now * animSpeed) / 300) * 1.4;
             ctx.save();
-            ctx.strokeStyle = fg;
-            ctx.fillStyle = fg;
+            ctx.strokeStyle = fgColor;
+            ctx.fillStyle = fgColor;
             ctx.lineCap = 'round';
             ctx.lineWidth = 1.6;
             const qx = 113;
@@ -3226,8 +3078,8 @@
           if (activeMood === 'B') {
             const bBob = Math.sin((now * animSpeed) / 220) * 1.2;
             ctx.save();
-            ctx.strokeStyle = fg;
-            ctx.fillStyle = fg;
+            ctx.strokeStyle = fgColor;
+            ctx.fillStyle = fgColor;
             ctx.lineCap = 'round';
             ctx.lineWidth = 2.0;
             const bx = 113;
@@ -3244,7 +3096,7 @@
             const pulseAlpha = 0.6 + 0.4 * Math.sin((now * animSpeed) / 220);
             ctx.save();
             ctx.globalAlpha = pulseAlpha;
-            ctx.fillStyle = fg;
+            ctx.fillStyle = fgColor;
             ctx.beginPath();
             ctx.moveTo(115, 5);
             ctx.lineTo(110, 12);
@@ -3286,6 +3138,7 @@
     }
 
     window.addEventListener('resize', resizeMochiCanvas);
+    window.addEventListener('load', resizeMochiCanvas);
     resizeMochiCanvas();
     syncInvertVisuals();
     updateConnectionUI();
