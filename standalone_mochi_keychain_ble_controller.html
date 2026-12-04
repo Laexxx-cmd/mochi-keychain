@@ -1,0 +1,2096 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mochi Keychain — BLE Controller</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            oled: {
+              bg: '#090b10',
+              card: '#11151f',
+              elevated: '#171d2b',
+              border: '#232b3e',
+              phosphor: '#e8f4ff',
+              accent: '#60a5fa',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090b10;
+      color: #f1f5f9;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .oled-screen {
+      background: radial-gradient(circle at 50% 45%, #121826 0%, #07090e 85%);
+      box-shadow:
+        inset 0 0 28px rgba(0, 0, 0, 0.85),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .oled-glow {
+      filter: drop-shadow(0 0 8px rgba(224, 242, 254, 0.42));
+    }
+
+    #mochiCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-oled-bg text-slate-100 antialiased selection:bg-blue-500/30 selection:text-blue-200">
+  <main class="mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-4 py-6 sm:px-6 sm:py-8">
+    <div class="space-y-5">
+      <header class="flex items-center justify-between gap-2">
+        <div>
+          <p class="text-xs font-medium uppercase tracking-wider text-blue-400">ESP32-C3 BLE</p>
+          <h1 class="text-xl font-bold tracking-tight text-white sm:text-2xl">Mochi Keychain</h1>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <div
+            id="statusBadge"
+            role="status"
+            aria-live="polite"
+            class="inline-flex shrink-0 items-center gap-2 rounded-full border border-oled-border bg-oled-card px-3 py-1.5 text-xs font-medium text-slate-300 shadow-sm"
+          >
+            <span id="statusDot" class="h-2 w-2 rounded-full bg-slate-500 transition-colors"></span>
+            <span id="statusText">Disconnected</span>
+          </div>
+
+          <div
+            id="batteryBadge"
+            role="status"
+            aria-live="polite"
+            title="Keychain battery level"
+            class="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-oled-border bg-oled-card px-2.5 py-1.5 text-xs font-medium text-slate-400 shadow-sm transition-colors"
+          >
+            <span class="relative inline-flex h-3 w-5 items-center rounded-[3px] border border-current p-[1.5px]">
+              <span
+                id="batteryFill"
+                class="h-full w-0 rounded-[1px] bg-slate-500 transition-all duration-300"
+              ></span>
+              <span class="absolute -right-[3px] h-1.5 w-[2px] rounded-r-sm bg-current"></span>
+            </span>
+            <span id="batteryText" class="font-mono text-[11px]">--%</span>
+          </div>
+        </div>
+      </header>
+
+      <section
+        aria-label="Live OLED Preview"
+        class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
+      >
+        <div class="mb-2.5 flex items-center justify-between gap-2">
+          <span class="text-xs font-medium text-slate-400">Live 128×64 OLED Preview</span>
+          <div class="flex items-center gap-1.5">
+            <button
+              id="plugSimBtn"
+              type="button"
+              onclick="toggleChargerSimulation()"
+              aria-pressed="false"
+              class="shrink-0 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20 active:scale-[0.98]"
+            >
+              ⚡ Plug In
+            </button>
+            <button
+              id="mouthToggleBtn"
+              type="button"
+              onclick="toggleMouthPreview()"
+              aria-pressed="true"
+              class="shrink-0 rounded-lg border border-blue-500/40 bg-blue-500/15 px-2.5 py-1 text-xs font-medium text-blue-200 transition hover:bg-blue-500/25 active:scale-[0.98]"
+            >
+              Mouth: On
+            </button>
+            <span
+              id="activeModeLabel"
+              class="rounded-md bg-oled-elevated px-2 py-0.5 text-xs font-semibold text-blue-300"
+            >
+              Auto Random
+            </span>
+          </div>
+        </div>
+
+        <div
+          id="oledFrame"
+          class="oled-screen relative flex h-36 w-full items-center justify-center overflow-hidden rounded-xl border border-slate-800/90 p-2"
+        >
+          <canvas
+            id="mochiCanvas"
+            class="oled-glow"
+            role="img"
+            aria-label="Animated Mochi eyes on a 128 by 64 monochrome OLED screen"
+          ></canvas>
+        </div>
+
+        <div class="mt-3 flex items-center justify-between gap-3 rounded-xl border border-oled-border bg-oled-elevated/50 px-3 py-2">
+          <label for="speedSlider" class="text-xs font-medium text-slate-300">
+            Animation Speed
+          </label>
+          <div class="flex flex-1 items-center justify-end gap-2.5">
+            <input
+              id="speedSlider"
+              type="range"
+              min="0.25"
+              max="2.50"
+              step="0.05"
+              value="1.00"
+              oninput="handleSpeedInput(this.value)"
+              onchange="handleSpeedCommit(this.value)"
+              class="h-2 w-32 cursor-pointer accent-blue-400 sm:w-36"
+            />
+            <span
+              id="speedValueLabel"
+              class="w-11 text-right font-mono text-xs font-semibold text-blue-300"
+            >
+              1.00×
+            </span>
+          </div>
+        </div>
+
+        <p id="deviceInfo" class="mt-2.5 text-xs text-slate-400">
+          Target prefix: <span class="font-medium text-slate-300">MochiKeychain</span>
+        </p>
+      </section>
+
+      <section aria-label="Bluetooth Connection" class="flex gap-2.5">
+        <button
+          id="connectBtn"
+          type="button"
+          onclick="handleConnectClick()"
+          class="flex flex-1 items-center justify-center gap-2 rounded-xl bg-blue-500 px-4 py-3.5 text-sm font-semibold text-slate-950 shadow-lg shadow-blue-500/20 transition hover:bg-blue-400 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <span id="connectBtnLabel">Connect Keychain</span>
+        </button>
+
+        <button
+          id="disconnectBtn"
+          type="button"
+          onclick="handleDisconnectClick()"
+          disabled
+          class="rounded-xl border border-oled-border bg-oled-card px-4 py-3.5 text-sm font-medium text-slate-300 transition hover:border-slate-600 hover:bg-oled-elevated hover:text-white active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Disconnect
+        </button>
+      </section>
+
+      <label class="flex cursor-pointer items-center justify-between rounded-xl border border-oled-border bg-oled-card/70 px-3.5 py-2 text-xs text-slate-300">
+        <span>Show all nearby BLE devices if MochiKeychain isn't listed</span>
+        <input
+          id="scanAllBleToggle"
+          type="checkbox"
+          class="h-4 w-4 accent-blue-400"
+        />
+      </label>
+
+      <section
+        aria-label="Custom GIF Uploader"
+        class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
+      >
+        <div class="mb-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-white">Custom GIF / Image Uploader</h2>
+            <p class="text-[11px] text-slate-400">Converts any GIF or image to 128×64 monochrome &amp; streams over BLE</p>
+          </div>
+          <span
+            id="customGifBadge"
+            class="rounded-md bg-oled-elevated px-2 py-0.5 font-mono text-[11px] text-slate-300"
+          >
+            0 frames
+          </span>
+        </div>
+
+        <div class="space-y-3">
+          <label
+            for="gifFileInput"
+            class="flex cursor-pointer items-center justify-between gap-2 rounded-xl border border-dashed border-slate-700 bg-oled-elevated/60 px-3 py-2.5 text-xs text-slate-300 transition hover:border-blue-400/60 hover:bg-oled-elevated"
+          >
+            <span id="gifFileName" class="truncate font-medium text-slate-200">Choose .gif, .png, or .jpg...</span>
+            <span class="shrink-0 rounded-lg bg-blue-500/20 px-2.5 py-1 text-[11px] font-semibold text-blue-200">
+              Browse
+            </span>
+            <input
+              id="gifFileInput"
+              type="file"
+              accept="image/gif,image/png,image/jpeg,image/webp"
+              onchange="handleGifFileSelected(event)"
+              class="sr-only"
+            />
+          </label>
+
+          <div class="flex items-center justify-between gap-3 rounded-xl border border-oled-border bg-oled-elevated/40 px-3 py-2 text-xs">
+            <label for="thresholdSlider" class="font-medium text-slate-300">
+              Brightness Threshold: <span id="thresholdLabel" class="font-mono text-blue-300">135</span>
+            </label>
+            <input
+              id="thresholdSlider"
+              type="range"
+              min="40"
+              max="220"
+              step="5"
+              value="135"
+              oninput="handleThresholdChange(this.value)"
+              class="h-2 w-32 cursor-pointer accent-blue-400"
+            />
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              id="uploadGifBtn"
+              type="button"
+              onclick="uploadSelectedGifToMochi()"
+              disabled
+              class="flex-1 rounded-xl bg-blue-500 px-3.5 py-2.5 text-xs font-semibold text-slate-950 shadow transition hover:bg-blue-400 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Send GIF to Mochi
+            </button>
+
+            <button
+              id="toggleCustomGifBtn"
+              type="button"
+              onclick="toggleCustomGifPlayback()"
+              disabled
+              class="rounded-xl border border-oled-border bg-oled-elevated px-3 py-2.5 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Play GIF
+            </button>
+
+            <button
+              id="clearCustomGifBtn"
+              type="button"
+              onclick="clearCustomGifEverywhere()"
+              disabled
+              class="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2.5 text-xs font-medium text-rose-200 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Clear
+            </button>
+          </div>
+
+          <div id="gifUploadProgressWrap" class="hidden space-y-1">
+            <div class="h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                id="gifUploadProgressBar"
+                class="h-full w-0 rounded-full bg-blue-400 transition-all duration-150"
+              ></div>
+            </div>
+            <p id="gifUploadProgressText" class="text-[11px] text-slate-400"></p>
+          </div>
+        </div>
+      </section>
+
+      <section
+        aria-label="Animation Controls"
+        class="rounded-2xl border border-oled-border bg-oled-card p-4 shadow-lg shadow-black/30"
+      >
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-white">Animations &amp; Modes</h2>
+          <span class="text-[11px] text-slate-400">Tap to preview &amp; send</span>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <button
+            id="cmd-0"
+            type="button"
+            onclick="selectCommand('0')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-blue-500/50 bg-blue-500/15 p-3.5 text-left transition hover:bg-blue-500/25 active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-blue-200">Auto Random Loop</div>
+              <div class="text-xs text-blue-300/80">Cycles moods automatically</div>
+            </div>
+            <span class="rounded-md bg-blue-500/20 px-2 py-1 font-mono text-xs font-semibold text-blue-200">0</span>
+          </button>
+
+          <button
+            id="cmd-1"
+            type="button"
+            onclick="selectCommand('1')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Look &amp; Blink</div>
+              <div class="text-xs text-slate-400">Curious glance &amp; blink</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">1</span>
+          </button>
+
+          <button
+            id="cmd-2"
+            type="button"
+            onclick="selectCommand('2')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Happy (^ ^)</div>
+              <div class="text-xs text-slate-400">Cheerful curved eyes</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">2</span>
+          </button>
+
+          <button
+            id="cmd-3"
+            type="button"
+            onclick="selectCommand('3')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Wink</div>
+              <div class="text-xs text-slate-400">Playful one-eye wink</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">3</span>
+          </button>
+
+          <button
+            id="cmd-4"
+            type="button"
+            onclick="selectCommand('4')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Sleepy</div>
+              <div class="text-xs text-slate-400">Low-energy droopy eyes</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">4</span>
+          </button>
+
+          <button
+            id="cmd-5"
+            type="button"
+            onclick="selectCommand('5')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Dizzy</div>
+              <div class="text-xs text-slate-400">Swirling spiral wobble</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">5</span>
+          </button>
+
+          <button
+            id="cmd-6"
+            type="button"
+            onclick="selectCommand('6')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Angry</div>
+              <div class="text-xs text-slate-400">Furrowed brows &amp; glare</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">6</span>
+          </button>
+
+          <button
+            id="cmd-8"
+            type="button"
+            onclick="selectCommand('8')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">TV Bounce</div>
+              <div class="text-xs text-slate-400">Old-TV corner ricochet</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">8</span>
+          </button>
+
+          <button
+            id="cmd-9"
+            type="button"
+            onclick="selectCommand('9')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Confused</div>
+              <div class="text-xs text-slate-400">Lopsided eyes &amp; "?"</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">9</span>
+          </button>
+
+          <button
+            id="cmd-A"
+            type="button"
+            onclick="selectCommand('A')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Love</div>
+              <div class="text-xs text-slate-400">Pulsing heart eyes</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">A</span>
+          </button>
+
+          <button
+            id="cmd-B"
+            type="button"
+            onclick="selectCommand('B')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Surprised</div>
+              <div class="text-xs text-slate-400">Wide-eyed shock &amp; "!"</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">B</span>
+          </button>
+
+          <button
+            id="cmd-C"
+            type="button"
+            onclick="selectCommand('C')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Excited</div>
+              <div class="text-xs text-slate-400">Bouncy sparkle &amp; grin</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">C</span>
+          </button>
+
+          <button
+            id="cmd-D"
+            type="button"
+            onclick="selectCommand('D')"
+            class="cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]"
+          >
+            <div>
+              <div class="text-sm font-semibold text-slate-100">Charging Blush</div>
+              <div class="text-xs text-slate-400">Normal → blush &amp; squiggly mouth</div>
+            </div>
+            <span class="rounded-md bg-slate-800 px-2 py-1 font-mono text-xs font-medium text-slate-300">D</span>
+          </button>
+        </div>
+      </section>
+
+      <div
+        id="feedbackBox"
+        role="alert"
+        class="hidden rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200"
+      ></div>
+    </div>
+
+    <footer class="mt-6 text-center text-[11px] leading-relaxed text-slate-500">
+      Web Bluetooth requires HTTPS or localhost in Chrome/Edge (Android &amp; Desktop).
+    </footer>
+  </main>
+
+  <script>
+    const SERVICE_UUID = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+    const CHARACTERISTIC_UUID = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
+    const BATTERY_SERVICE_UUID = 'battery_service';
+    const BATTERY_LEVEL_CHAR_UUID = 'battery_level';
+    const NAME_PREFIX = 'MochiKeychain';
+
+    const OLED_WIDTH = 128;
+    const OLED_HEIGHT = 64;
+    const PHOSPHOR_COLOR = '#e8f4ff';
+    const SCREEN_BG_COLOR = '#07090e';
+
+    const COMMAND_META = {
+      '0': { label: 'Auto Random Loop', short: 'Auto Random' },
+      '1': { label: 'Look & Blink', short: 'Look & Blink' },
+      '2': { label: 'Happy (^ ^)', short: 'Happy (^ ^)' },
+      '3': { label: 'Wink', short: 'Wink' },
+      '4': { label: 'Sleepy', short: 'Sleepy' },
+      '5': { label: 'Dizzy', short: 'Dizzy' },
+      '6': { label: 'Angry', short: 'Angry' },
+      '8': { label: 'TV Bounce', short: 'TV Bounce' },
+      '9': { label: 'Confused', short: 'Confused' },
+      'A': { label: 'Love', short: 'Love' },
+      'B': { label: 'Surprised', short: 'Surprised' },
+      'C': { label: 'Excited', short: 'Excited' },
+      'D': { label: 'Charging Blush', short: 'Charging Blush' },
+    };
+
+    let bleDevice = null;
+    let bleCharacteristic = null;
+    let batteryCharacteristic = null;
+    let isConnected = false;
+    let isConnecting = false;
+    let batteryLevel = null;
+    let selectedCmd = '0';
+    let showMouth = true;
+    let animSpeed = 1.0;
+
+    let previewMood = '1';
+    let previewLookX = 0;
+    let previewTargetX = 0;
+    let previewLookY = 0;
+    let previewTargetY = 0;
+    let previewBlinkStep = 0;
+    let doubleBlinkPending = false;
+    let winkPhase = 0;
+    let nextWinkAt = 0;
+    let nextGlanceAt = 0;
+    let nextRandomAt = 0;
+    let nextBlinkAt = 0;
+    let lastFrameTime = 0;
+
+    let bounceX = 64;
+    let bounceY = 32;
+    let bounceVx = 0.68;
+    let bounceVy = 0.46;
+    let bounceHappyUntil = 0;
+
+    let loveBurstUntil = 0;
+    let loveTapCount = 0;
+    let lovePointerX = 0;
+
+    let isChargerPlugged = false;
+    let chargeStartedAt = 0;
+
+    const MAX_UPLOAD_FRAMES = 12;
+    const BLE_CHUNK_BYTES = 180;
+    let selectedGifFile = null;
+    let preparedGifFrames = [];
+    let gifThreshold = 135;
+    let isCustomGifPlaying = false;
+    let customPreviewFrameIdx = 0;
+    let lastCustomPreviewAdvance = 0;
+    let isUploadingGif = false;
+
+    const oledFrame = document.getElementById('oledFrame');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const batteryBadge = document.getElementById('batteryBadge');
+    const batteryFill = document.getElementById('batteryFill');
+    const batteryText = document.getElementById('batteryText');
+    const deviceInfo = document.getElementById('deviceInfo');
+    const connectBtn = document.getElementById('connectBtn');
+    const connectBtnLabel = document.getElementById('connectBtnLabel');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+    const activeModeLabel = document.getElementById('activeModeLabel');
+    const plugSimBtn = document.getElementById('plugSimBtn');
+    const mouthToggleBtn = document.getElementById('mouthToggleBtn');
+    const speedSlider = document.getElementById('speedSlider');
+    const speedValueLabel = document.getElementById('speedValueLabel');
+    const feedbackBox = document.getElementById('feedbackBox');
+    const mochiCanvas = document.getElementById('mochiCanvas');
+    const ctx = mochiCanvas ? mochiCanvas.getContext('2d') : null;
+    const gifFileInput = document.getElementById('gifFileInput');
+    const gifFileName = document.getElementById('gifFileName');
+    const customGifBadge = document.getElementById('customGifBadge');
+    const thresholdSlider = document.getElementById('thresholdSlider');
+    const thresholdLabel = document.getElementById('thresholdLabel');
+    const uploadGifBtn = document.getElementById('uploadGifBtn');
+    const toggleCustomGifBtn = document.getElementById('toggleCustomGifBtn');
+    const clearCustomGifBtn = document.getElementById('clearCustomGifBtn');
+    const gifUploadProgressWrap = document.getElementById('gifUploadProgressWrap');
+    const gifUploadProgressBar = document.getElementById('gifUploadProgressBar');
+    const gifUploadProgressText = document.getElementById('gifUploadProgressText');
+    const scanAllBleToggle = document.getElementById('scanAllBleToggle');
+
+    function showFeedback(message, tone = 'info') {
+      if (!feedbackBox) return;
+
+      if (!message) {
+        feedbackBox.classList.add('hidden');
+        feedbackBox.textContent = '';
+        return;
+      }
+
+      feedbackBox.classList.remove('hidden');
+      feedbackBox.className = 'rounded-xl border px-3.5 py-2.5 text-xs transition';
+
+      if (tone === 'error') {
+        feedbackBox.classList.add('border-rose-500/40', 'bg-rose-500/10', 'text-rose-200');
+      } else if (tone === 'success') {
+        feedbackBox.classList.add('border-emerald-500/40', 'bg-emerald-500/10', 'text-emerald-200');
+      } else {
+        feedbackBox.classList.add('border-amber-500/30', 'bg-amber-500/10', 'text-amber-200');
+      }
+
+      feedbackBox.textContent = message;
+    }
+
+    function resizeMochiCanvas() {
+      if (!mochiCanvas || !ctx || !oledFrame) return;
+
+      try {
+        const rect = oledFrame.getBoundingClientRect();
+        const availW = Math.max(128, rect.width - 16);
+        const availH = Math.max(64, rect.height - 16);
+        const aspect = OLED_WIDTH / OLED_HEIGHT;
+
+        let cssW = Math.min(availW, 340);
+        let cssH = cssW / aspect;
+        if (cssH > availH) {
+          cssH = availH;
+          cssW = cssH * aspect;
+        }
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        mochiCanvas.style.width = `${Math.round(cssW)}px`;
+        mochiCanvas.style.height = `${Math.round(cssH)}px`;
+        mochiCanvas.width = Math.round(OLED_WIDTH * dpr);
+        mochiCanvas.height = Math.round(OLED_HEIGHT * dpr);
+
+        ctx.setTransform(mochiCanvas.width / OLED_WIDTH, 0, 0, mochiCanvas.height / OLED_HEIGHT, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+      } catch (err) {
+        showFeedback(`Canvas resize error: ${err.message}`, 'error');
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function updateBatteryUI() {
+      if (!batteryBadge || !batteryFill || !batteryText) return;
+
+      if (!isConnected || batteryLevel === null || Number.isNaN(batteryLevel)) {
+        batteryBadge.className =
+          'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-oled-border bg-oled-card px-2.5 py-1.5 text-xs font-medium text-slate-400 shadow-sm transition-colors';
+        batteryFill.style.width = '0%';
+        batteryFill.className = 'h-full rounded-[1px] bg-slate-500 transition-all duration-300';
+        batteryText.textContent = '--%';
+        return;
+      }
+
+      const clamped = Math.max(0, Math.min(100, Math.round(batteryLevel)));
+      batteryFill.style.width = `${clamped}%`;
+      batteryText.textContent = `${clamped}%`;
+
+      if (clamped <= 20) {
+        batteryBadge.className =
+          'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs font-medium text-rose-300 shadow-sm transition-colors';
+        batteryFill.className = 'h-full rounded-[1px] bg-rose-400 transition-all duration-300';
+      } else if (clamped <= 45) {
+        batteryBadge.className =
+          'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-medium text-amber-300 shadow-sm transition-colors';
+        batteryFill.className = 'h-full rounded-[1px] bg-amber-400 transition-all duration-300';
+      } else {
+        batteryBadge.className =
+          'inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs font-medium text-emerald-300 shadow-sm transition-colors';
+        batteryFill.className = 'h-full rounded-[1px] bg-emerald-400 transition-all duration-300';
+      }
+    }
+
+    function handleBatteryNotification(event) {
+      const val = event && event.target && event.target.value;
+      if (val && val.byteLength > 0) {
+        batteryLevel = val.getUint8(0);
+        updateBatteryUI();
+      }
+    }
+
+    async function setupBatteryMonitor(server) {
+      batteryCharacteristic = null;
+      batteryLevel = null;
+      updateBatteryUI();
+      if (!server) return;
+
+      try {
+        const batService = await server.getPrimaryService(BATTERY_SERVICE_UUID);
+        const batChar = await batService.getCharacteristic(BATTERY_LEVEL_CHAR_UUID);
+        batteryCharacteristic = batChar;
+
+        const initialValue = await batChar.readValue();
+        if (initialValue && initialValue.byteLength > 0) {
+          batteryLevel = initialValue.getUint8(0);
+          updateBatteryUI();
+        }
+
+        if (batChar.properties && batChar.properties.notify) {
+          batChar.addEventListener('characteristicvaluechanged', handleBatteryNotification);
+          await batChar.startNotifications();
+        }
+      } catch (_err) {
+        batteryLevel = null;
+        updateBatteryUI();
+      }
+    }
+
+    function updateConnectionUI() {
+      if (!statusDot || !statusText || !deviceInfo || !connectBtn || !connectBtnLabel || !disconnectBtn) {
+        return;
+      }
+
+      if (isConnecting) {
+        statusDot.className = 'h-2 w-2 animate-pulse rounded-full bg-amber-400';
+        statusText.textContent = 'Connecting...';
+        connectBtn.disabled = true;
+        connectBtnLabel.textContent = 'Scanning...';
+        disconnectBtn.disabled = true;
+        return;
+      }
+
+      if (isConnected && bleDevice) {
+        statusDot.className = 'h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.75)]';
+        statusText.textContent = 'Connected';
+        deviceInfo.innerHTML = `Connected to <span class="font-semibold text-emerald-300">${escapeHtml(bleDevice.name || NAME_PREFIX)}</span>`;
+        connectBtn.disabled = false;
+        connectBtnLabel.textContent = 'Reconnect';
+        disconnectBtn.disabled = false;
+      } else {
+        statusDot.className = 'h-2 w-2 rounded-full bg-slate-500';
+        statusText.textContent = 'Disconnected';
+        deviceInfo.innerHTML = `Target prefix: <span class="font-medium text-slate-300">${escapeHtml(NAME_PREFIX)}</span>`;
+        connectBtn.disabled = false;
+        connectBtnLabel.textContent = 'Connect Keychain';
+        disconnectBtn.disabled = true;
+      }
+
+      updateBatteryUI();
+    }
+
+    function updateActiveButtonUI() {
+      const meta = COMMAND_META[selectedCmd] || COMMAND_META['0'];
+      if (activeModeLabel) {
+        activeModeLabel.textContent = isChargerPlugged ? '⚡ Charging Blush' : meta.short;
+      }
+
+      if (plugSimBtn) {
+        plugSimBtn.setAttribute('aria-pressed', String(isChargerPlugged));
+        if (isChargerPlugged) {
+          plugSimBtn.textContent = '⚡ Unplug';
+          plugSimBtn.className =
+            'shrink-0 rounded-lg border border-emerald-400/60 bg-emerald-500/25 px-2.5 py-1 text-xs font-semibold text-emerald-100 transition hover:bg-emerald-500/35 active:scale-[0.98]';
+        } else {
+          plugSimBtn.textContent = '⚡ Plug In';
+          plugSimBtn.className =
+            'shrink-0 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-200 transition hover:bg-emerald-500/20 active:scale-[0.98]';
+        }
+      }
+
+      if (mouthToggleBtn) {
+        mouthToggleBtn.setAttribute('aria-pressed', String(showMouth));
+        if (showMouth) {
+          mouthToggleBtn.textContent = 'Mouth: On';
+          mouthToggleBtn.className =
+            'shrink-0 rounded-lg border border-blue-500/40 bg-blue-500/15 px-2.5 py-1 text-xs font-medium text-blue-200 transition hover:bg-blue-500/25 active:scale-[0.98]';
+        } else {
+          mouthToggleBtn.textContent = 'Mouth: Off';
+          mouthToggleBtn.className =
+            'shrink-0 rounded-lg border border-oled-border bg-oled-elevated px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:bg-oled-elevated hover:text-white active:scale-[0.98]';
+        }
+      }
+
+      document.querySelectorAll('.cmd-btn').forEach((btn) => {
+        const isMatch = btn.id === `cmd-${selectedCmd}`;
+        if (isMatch) {
+          btn.className =
+            'cmd-btn group flex items-center justify-between rounded-xl border border-blue-500/50 bg-blue-500/15 p-3.5 text-left transition hover:bg-blue-500/25 active:scale-[0.99]';
+        } else {
+          btn.className =
+            'cmd-btn group flex items-center justify-between rounded-xl border border-oled-border bg-oled-elevated/70 p-3.5 text-left transition hover:border-slate-600 hover:bg-oled-elevated active:scale-[0.99]';
+        }
+      });
+    }
+
+    async function toggleChargerSimulation() {
+      isChargerPlugged = !isChargerPlugged;
+      if (isChargerPlugged) {
+        chargeStartedAt = performance.now();
+        previewLookX = 0;
+        previewTargetX = 0;
+        previewLookY = 0;
+        previewTargetY = 0;
+        previewBlinkStep = 0;
+        if (isConnected && bleCharacteristic) {
+          await writeCommandByte('D');
+        }
+        showFeedback('Charger plugged in: transitioning from normal face to blush + squiggly mouth!', 'success');
+      } else {
+        configurePreviewForCommand(selectedCmd);
+        if (isConnected && bleCharacteristic) {
+          await writeCommandByte(selectedCmd);
+        }
+        showFeedback(`Charger unplugged: returned to ${COMMAND_META[selectedCmd].short}.`, 'info');
+      }
+      updateActiveButtonUI();
+    }
+
+    function toggleMouthPreview() {
+      showMouth = !showMouth;
+      updateActiveButtonUI();
+      showFeedback(`Mouth preview ${showMouth ? 'enabled' : 'hidden'}.`, 'info');
+    }
+
+    function handleSpeedInput(val) {
+      const parsed = parseFloat(val);
+      if (Number.isNaN(parsed)) return;
+      animSpeed = Math.min(2.5, Math.max(0.25, parsed));
+      if (speedValueLabel) {
+        speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
+      }
+    }
+
+    async function handleSpeedCommit(val) {
+      handleSpeedInput(val);
+      if (isConnected && bleCharacteristic) {
+        const sent = await writeCommandByte(`S${animSpeed.toFixed(2)}`);
+        if (sent) {
+          showFeedback(`Sent speed ${animSpeed.toFixed(2)}× to ${bleDevice.name || NAME_PREFIX}.`, 'success');
+        }
+      } else {
+        showFeedback(`Preview speed set to ${animSpeed.toFixed(2)}×.`, 'info');
+      }
+    }
+
+    function onDeviceDisconnected() {
+      isConnected = false;
+      isConnecting = false;
+      bleCharacteristic = null;
+      if (batteryCharacteristic) {
+        batteryCharacteristic.removeEventListener('characteristicvaluechanged', handleBatteryNotification);
+        batteryCharacteristic = null;
+      }
+      batteryLevel = null;
+      updateConnectionUI();
+      showFeedback('Keychain disconnected. Tap Connect Keychain to reconnect.', 'info');
+    }
+
+    async function handleConnectClick() {
+      showFeedback('');
+
+      if (!navigator.bluetooth) {
+        showFeedback(
+          'Web Bluetooth is not supported here (or is blocked inside an embedded iframe). Open this page directly over HTTPS or localhost in Chrome/Edge.',
+          'error'
+        );
+        return;
+      }
+
+      if (typeof navigator.bluetooth.getAvailability === 'function') {
+        try {
+          const btAvailable = await navigator.bluetooth.getAvailability();
+          if (!btAvailable) {
+            showFeedback(
+              'Bluetooth adapter reports unavailable or turned off. Enable Bluetooth in system settings and try again.',
+              'error'
+            );
+            return;
+          }
+        } catch (_availErr) {
+          // Proceed with requestDevice if getAvailability is restricted
+        }
+      }
+
+      try {
+        isConnecting = true;
+        updateConnectionUI();
+
+        if (bleDevice) {
+          bleDevice.removeEventListener('gattserverdisconnected', onDeviceDisconnected);
+        }
+
+        const allowAllDevices = Boolean(scanAllBleToggle && scanAllBleToggle.checked);
+        const requestOptions = allowAllDevices
+          ? {
+              acceptAllDevices: true,
+              optionalServices: [SERVICE_UUID, BATTERY_SERVICE_UUID],
+            }
+          : {
+              filters: [
+                { namePrefix: NAME_PREFIX },
+              ],
+              optionalServices: [SERVICE_UUID, BATTERY_SERVICE_UUID],
+            };
+
+        const device = await navigator.bluetooth.requestDevice(requestOptions);
+
+        bleDevice = device;
+        bleDevice.addEventListener('gattserverdisconnected', onDeviceDisconnected);
+
+        const server = await bleDevice.gatt.connect();
+        const service = await server.getPrimaryService(SERVICE_UUID);
+        bleCharacteristic = await service.getCharacteristic(CHARACTERISTIC_UUID);
+
+        isConnected = true;
+        isConnecting = false;
+        updateConnectionUI();
+        await setupBatteryMonitor(server);
+        showFeedback(`Connected to ${bleDevice.name || NAME_PREFIX}. Ready to send commands.`, 'success');
+
+        await writeCommandByte(selectedCmd);
+      } catch (err) {
+        isConnected = false;
+        isConnecting = false;
+        bleCharacteristic = null;
+        updateConnectionUI();
+
+        const errMsg = err && err.message ? err.message : 'Unknown error';
+        if (err && err.name === 'NotFoundError') {
+          showFeedback(
+            `No "${NAME_PREFIX}" device picked or found. Check that ESP32-C3 is flashed & powered, or toggle "Show all nearby BLE devices" above.`,
+            'info'
+          );
+        } else if (err && err.name === 'SecurityError') {
+          showFeedback(
+            'Bluetooth access blocked. Host this page directly on http://localhost or https:// (not inside a Google Sites embed iframe) and allow Bluetooth permission.',
+            'error'
+          );
+        } else if (err && err.name === 'NotSupportedError') {
+          showFeedback(
+            `GATT service not found on device (${errMsg}). Make sure the latest mochi_keychain.ino sketch is uploaded to the ESP32-C3.`,
+            'error'
+          );
+        } else {
+          showFeedback(`Connection failed: ${errMsg}`, 'error');
+        }
+      }
+    }
+
+    async function handleDisconnectClick() {
+      try {
+        if (bleDevice && bleDevice.gatt && bleDevice.gatt.connected) {
+          bleDevice.gatt.disconnect();
+        }
+      } catch (err) {
+        showFeedback(`Disconnect error: ${err.message}`, 'error');
+      } finally {
+        isConnected = false;
+        isConnecting = false;
+        bleCharacteristic = null;
+        if (batteryCharacteristic) {
+          batteryCharacteristic.removeEventListener('characteristicvaluechanged', handleBatteryNotification);
+          batteryCharacteristic = null;
+        }
+        batteryLevel = null;
+        updateConnectionUI();
+        showFeedback('Disconnected from keychain.', 'info');
+      }
+    }
+
+    async function writeCommandByte(cmd) {
+      if (!isConnected || !bleCharacteristic) {
+        return false;
+      }
+
+      try {
+        const encoder = new TextEncoder();
+        const payload = encoder.encode(String(cmd));
+        if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
+          await bleCharacteristic.writeValueWithResponse(payload);
+        } else {
+          await bleCharacteristic.writeValue(payload);
+        }
+        return true;
+      } catch (err) {
+        showFeedback(`Failed to send "${cmd}": ${err.message}`, 'error');
+        return false;
+      }
+    }
+
+    async function selectCommand(cmd) {
+      if (!COMMAND_META[cmd]) return;
+      isChargerPlugged = false;
+      selectedCmd = cmd;
+      updateActiveButtonUI();
+      configurePreviewForCommand(cmd);
+
+      if (isConnected && bleCharacteristic) {
+        const sent = await writeCommandByte(cmd);
+        if (sent) {
+          showFeedback(`Sent "${cmd}" (${COMMAND_META[cmd].short}) to ${bleDevice.name || NAME_PREFIX}.`, 'success');
+        }
+      } else {
+        showFeedback(
+          `Previewing "${COMMAND_META[cmd].short}". Connect via Bluetooth to send command "${cmd}" to hardware.`,
+          'info'
+        );
+      }
+    }
+
+    window.selectCommand = selectCommand;
+    window.toggleChargerSimulation = toggleChargerSimulation;
+    window.toggleMouthPreview = toggleMouthPreview;
+    window.handleSpeedInput = handleSpeedInput;
+    window.handleSpeedCommit = handleSpeedCommit;
+    window.handleConnectClick = handleConnectClick;
+    window.handleDisconnectClick = handleDisconnectClick;
+    window.handleGifFileSelected = handleGifFileSelected;
+    window.handleThresholdChange = handleThresholdChange;
+    window.uploadSelectedGifToMochi = uploadSelectedGifToMochi;
+    window.toggleCustomGifPlayback = toggleCustomGifPlayback;
+    window.clearCustomGifEverywhere = clearCustomGifEverywhere;
+
+    function updateCustomGifControls() {
+      const hasFrames = preparedGifFrames.length > 0;
+      if (customGifBadge) {
+        customGifBadge.textContent = hasFrames
+          ? `${preparedGifFrames.length} frame${preparedGifFrames.length === 1 ? '' : 's'}`
+          : '0 frames';
+      }
+      if (uploadGifBtn) {
+        uploadGifBtn.disabled = !hasFrames || isUploadingGif;
+      }
+      if (toggleCustomGifBtn) {
+        toggleCustomGifBtn.disabled = !hasFrames || isUploadingGif;
+        toggleCustomGifBtn.textContent = isCustomGifPlaying ? 'Back to Faces' : 'Play GIF';
+      }
+      if (clearCustomGifBtn) {
+        clearCustomGifBtn.disabled = !hasFrames || isUploadingGif;
+      }
+      if (activeModeLabel && isCustomGifPlaying && hasFrames) {
+        activeModeLabel.textContent = `Custom GIF (${preparedGifFrames.length}f)`;
+      }
+    }
+
+    function rasterizeImageDataToMonochromeFrame(imageData, threshold) {
+      const off = document.createElement('canvas');
+      off.width = OLED_WIDTH;
+      off.height = OLED_HEIGHT;
+      const octx = off.getContext('2d');
+
+      const srcCanvas = document.createElement('canvas');
+      srcCanvas.width = imageData.width;
+      srcCanvas.height = imageData.height;
+      srcCanvas.getContext('2d').putImageData(imageData, 0, 0);
+
+      octx.fillStyle = '#000000';
+      octx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+
+      const scale = Math.min(OLED_WIDTH / imageData.width, OLED_HEIGHT / imageData.height);
+      const drawW = Math.max(1, Math.round(imageData.width * scale));
+      const drawH = Math.max(1, Math.round(imageData.height * scale));
+      const drawX = Math.floor((OLED_WIDTH - drawW) / 2);
+      const drawY = Math.floor((OLED_HEIGHT - drawH) / 2);
+
+      octx.drawImage(srcCanvas, drawX, drawY, drawW, drawH);
+
+      const frameData = octx.getImageData(0, 0, OLED_WIDTH, OLED_HEIGHT).data;
+      const bitmap = new Uint8Array((OLED_WIDTH * OLED_HEIGHT) / 8);
+
+      const previewOff = document.createElement('canvas');
+      previewOff.width = OLED_WIDTH;
+      previewOff.height = OLED_HEIGHT;
+      const pctx = previewOff.getContext('2d');
+      pctx.fillStyle = SCREEN_BG_COLOR;
+      pctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+      pctx.fillStyle = PHOSPHOR_COLOR;
+
+      for (let y = 0; y < OLED_HEIGHT; y++) {
+        for (let x = 0; x < OLED_WIDTH; x++) {
+          const idx = (y * OLED_WIDTH + x) * 4;
+          const alpha = frameData[idx + 3];
+          const lum = 0.299 * frameData[idx] + 0.587 * frameData[idx + 1] + 0.114 * frameData[idx + 2];
+          const pixelOn = alpha > 90 && lum >= threshold;
+
+          if (pixelOn) {
+            const byteIndex = y * 16 + (x >> 3);
+            const bitMask = 0x80 >> (x & 7);
+            bitmap[byteIndex] |= bitMask;
+            pctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+
+      return { bitmap, canvas: previewOff };
+    }
+
+    async function extractFramesFromFile(file, threshold) {
+      const frames = [];
+
+      if (typeof window.ImageDecoder !== 'undefined' && file.type === 'image/gif') {
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const decoder = new window.ImageDecoder({
+            data: arrayBuffer,
+            type: file.type,
+          });
+          await decoder.tracks.ready;
+          const track = decoder.tracks.selectedTrack;
+          const totalFrames = Math.min(MAX_UPLOAD_FRAMES, Math.max(1, track ? track.frameCount : 1));
+
+          for (let i = 0; i < totalFrames; i++) {
+            const decoded = await decoder.decode({ frameIndex: i });
+            const vf = decoded.image;
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = vf.displayWidth || OLED_WIDTH;
+            tempCanvas.height = vf.displayHeight || OLED_HEIGHT;
+            const tctx = tempCanvas.getContext('2d');
+            tctx.drawImage(vf, 0, 0, tempCanvas.width, tempCanvas.height);
+            const imgData = tctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+
+            const durMicros = vf.duration || 120000;
+            const delayMs = Math.max(30, Math.min(1000, Math.round(durMicros / 1000)));
+            vf.close();
+
+            const mono = rasterizeImageDataToMonochromeFrame(imgData, threshold);
+            frames.push({
+              bitmap: mono.bitmap,
+              canvas: mono.canvas,
+              delayMs,
+            });
+          }
+
+          decoder.close();
+          if (frames.length > 0) return frames;
+        } catch (_err) {
+          // Fall back to standard image loading below
+        }
+      }
+
+      const imgUrl = URL.createObjectURL(file);
+      try {
+        await new Promise((resolve, reject) => {
+          const img = new Image();
+          img.onload = () => {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = img.naturalWidth || OLED_WIDTH;
+            tempCanvas.height = img.naturalHeight || OLED_HEIGHT;
+            const tctx = tempCanvas.getContext('2d');
+            tctx.drawImage(img, 0, 0);
+            const imgData = tctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
+            const mono = rasterizeImageDataToMonochromeFrame(imgData, threshold);
+            frames.push({
+              bitmap: mono.bitmap,
+              canvas: mono.canvas,
+              delayMs: 140,
+            });
+            resolve();
+          };
+          img.onerror = () => reject(new Error('Could not decode selected image file.'));
+          img.src = imgUrl;
+        });
+      } finally {
+        URL.revokeObjectURL(imgUrl);
+      }
+
+      return frames;
+    }
+
+    async function handleGifFileSelected(event) {
+      const file = event && event.target && event.target.files && event.target.files[0];
+      if (!file) return;
+
+      selectedGifFile = file;
+      if (gifFileName) {
+        gifFileName.textContent = file.name;
+      }
+
+      try {
+        preparedGifFrames = await extractFramesFromFile(file, gifThreshold);
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        isCustomGifPlaying = preparedGifFrames.length > 0;
+        updateCustomGifControls();
+        showFeedback(
+          `Prepared ${preparedGifFrames.length} frame(s) from "${file.name}" (max ${MAX_UPLOAD_FRAMES} frames for ESP32-C3 RAM).`,
+          'success'
+        );
+      } catch (err) {
+        preparedGifFrames = [];
+        isCustomGifPlaying = false;
+        updateCustomGifControls();
+        showFeedback(`GIF conversion error: ${err.message}`, 'error');
+      }
+    }
+
+    async function handleThresholdChange(val) {
+      gifThreshold = parseInt(val, 10) || 135;
+      if (thresholdLabel) {
+        thresholdLabel.textContent = String(gifThreshold);
+      }
+      if (selectedGifFile) {
+        preparedGifFrames = await extractFramesFromFile(selectedGifFile, gifThreshold);
+        customPreviewFrameIdx = 0;
+        updateCustomGifControls();
+      }
+    }
+
+    async function writeTextCommand(str) {
+      if (!isConnected || !bleCharacteristic) return false;
+      const encoded = new TextEncoder().encode(str);
+      if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
+        await bleCharacteristic.writeValueWithResponse(encoded);
+      } else {
+        await bleCharacteristic.writeValue(encoded);
+      }
+      return true;
+    }
+
+    async function writeBinaryChunk(uint8Arr) {
+      if (!isConnected || !bleCharacteristic) return false;
+      if (typeof bleCharacteristic.writeValueWithResponse === 'function') {
+        await bleCharacteristic.writeValueWithResponse(uint8Arr);
+      } else {
+        await bleCharacteristic.writeValue(uint8Arr);
+      }
+      return true;
+    }
+
+    async function uploadSelectedGifToMochi() {
+      if (preparedGifFrames.length === 0) return;
+
+      if (!isConnected || !bleCharacteristic) {
+        isCustomGifPlaying = true;
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        updateCustomGifControls();
+        showFeedback(
+          'Not connected over BLE — playing your converted GIF in the live preview. Connect Keychain to flash to ESP32-C3!',
+          'info'
+        );
+        return;
+      }
+
+      try {
+        isUploadingGif = true;
+        updateCustomGifControls();
+        if (gifUploadProgressWrap) gifUploadProgressWrap.classList.remove('hidden');
+
+        const defaultDelay = preparedGifFrames[0].delayMs || 120;
+        await writeTextCommand(`GSTART:${preparedGifFrames.length}:${defaultDelay}`);
+        await new Promise((r) => setTimeout(r, 40));
+
+        const totalFrames = preparedGifFrames.length;
+        for (let f = 0; f < totalFrames; f++) {
+          const frameObj = preparedGifFrames[f];
+          const bytes = frameObj.bitmap;
+          await writeTextCommand(`GFRM:${f}:${frameObj.delayMs}:${bytes.length}`);
+          await new Promise((r) => setTimeout(r, 20));
+
+          for (let offset = 0; offset < bytes.length; offset += BLE_CHUNK_BYTES) {
+            const chunk = bytes.slice(offset, Math.min(bytes.length, offset + BLE_CHUNK_BYTES));
+            await writeBinaryChunk(chunk);
+            await new Promise((r) => setTimeout(r, 12));
+
+            const overallProgress = Math.round(
+              (((f + offset / bytes.length) / totalFrames) * 100)
+            );
+            if (gifUploadProgressBar) gifUploadProgressBar.style.width = `${overallProgress}%`;
+            if (gifUploadProgressText) {
+              gifUploadProgressText.textContent = `Uploading frame ${f + 1}/${totalFrames} (${overallProgress}%)...`;
+            }
+          }
+        }
+
+        await writeTextCommand('GEND');
+        if (gifUploadProgressBar) gifUploadProgressBar.style.width = '100%';
+        if (gifUploadProgressText) {
+          gifUploadProgressText.textContent = `Uploaded ${totalFrames} frame(s) to Mochi!`;
+        }
+
+        isCustomGifPlaying = true;
+        customPreviewFrameIdx = 0;
+        lastCustomPreviewAdvance = performance.now();
+        showFeedback(`Uploaded ${totalFrames} custom GIF frame(s) to ${bleDevice.name || NAME_PREFIX}!`, 'success');
+      } catch (err) {
+        showFeedback(`GIF upload failed: ${err.message}`, 'error');
+      } finally {
+        isUploadingGif = false;
+        updateCustomGifControls();
+      }
+    }
+
+    async function toggleCustomGifPlayback() {
+      if (preparedGifFrames.length === 0) return;
+      isCustomGifPlaying = !isCustomGifPlaying;
+      customPreviewFrameIdx = 0;
+      lastCustomPreviewAdvance = performance.now();
+      updateCustomGifControls();
+
+      if (isConnected && bleCharacteristic) {
+        await writeTextCommand(`GPLAY:${isCustomGifPlaying ? 1 : 0}`);
+      }
+      showFeedback(
+        isCustomGifPlaying ? 'Playing custom GIF loop.' : 'Returned to built-in Mochi faces.',
+        'info'
+      );
+    }
+
+    async function clearCustomGifEverywhere() {
+      preparedGifFrames = [];
+      selectedGifFile = null;
+      isCustomGifPlaying = false;
+      customPreviewFrameIdx = 0;
+      if (gifFileName) gifFileName.textContent = 'Choose .gif, .png, or .jpg...';
+      if (gifFileInput) gifFileInput.value = '';
+      if (gifUploadProgressWrap) gifUploadProgressWrap.classList.add('hidden');
+      if (gifUploadProgressBar) gifUploadProgressBar.style.width = '0%';
+      updateCustomGifControls();
+
+      if (isConnected && bleCharacteristic) {
+        await writeTextCommand('GCLEAR');
+      }
+      showFeedback('Cleared custom GIF frames.', 'info');
+    }
+
+    function configurePreviewForCommand(cmd) {
+      const now = performance.now();
+      previewBlinkStep = 0;
+      doubleBlinkPending = false;
+      winkPhase = 0;
+
+      if (cmd === '0') {
+        previewMood = '1';
+        previewTargetX = 0;
+        previewTargetY = 0;
+        nextRandomAt = now + 450;
+        nextBlinkAt = now + 2600;
+        nextGlanceAt = now + 2100;
+      } else if (cmd === '1') {
+        previewMood = '1';
+        previewTargetX = -7;
+        previewTargetY = -1.5;
+        nextBlinkAt = now + 1850;
+        nextGlanceAt = now + 2800;
+      } else if (cmd === '2') {
+        previewMood = '2';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === '3') {
+        previewMood = '3';
+        previewTargetX = 0;
+        previewTargetY = 0;
+        nextWinkAt = now + 450;
+      } else if (cmd === '4') {
+        previewMood = '4';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === '5') {
+        previewMood = '5';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === '6') {
+        previewMood = '6';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === '8') {
+        previewMood = '8';
+        previewTargetX = 0;
+        previewTargetY = 0;
+        bounceX = 64;
+        bounceY = 32;
+        bounceVx = (Math.random() < 0.5 ? -1 : 1) * 0.72;
+        bounceVy = (Math.random() < 0.5 ? -1 : 1) * 0.48;
+        bounceHappyUntil = 0;
+      } else if (cmd === '9') {
+        previewMood = '9';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === 'A') {
+        previewMood = 'A';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === 'B') {
+        previewMood = 'B';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === 'C') {
+        previewMood = 'C';
+        previewTargetX = 0;
+        previewTargetY = 0;
+      } else if (cmd === 'D') {
+        previewMood = 'D';
+        chargeStartedAt = now;
+        previewTargetX = 0;
+        previewTargetY = 0;
+      }
+    }
+
+    function getChargeBlushProgress(now) {
+      const elapsed = Math.max(0, (now - chargeStartedAt) * animSpeed);
+      if (elapsed < 450) return 0;
+      const t = Math.min(1, (elapsed - 450) / 500);
+      return 1 - Math.pow(1 - t, 3);
+    }
+
+    function fillRoundedRectPath(x, y, w, h, r) {
+      if (!ctx) return;
+      const radius = Math.max(0, Math.min(r, w / 2, h / 2));
+      ctx.beginPath();
+      ctx.moveTo(x + radius, y);
+      ctx.lineTo(x + w - radius, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
+      ctx.lineTo(x + w, y + h - radius);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
+      ctx.lineTo(x + radius, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
+      ctx.lineTo(x, y + radius);
+      ctx.quadraticCurveTo(x, y, x + radius, y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawSingleEyeCanvas(cx, cy, mood, blinkStep, isLeft, now) {
+      if (!ctx) return;
+      ctx.save();
+      ctx.strokeStyle = PHOSPHOR_COLOR;
+      ctx.fillStyle = PHOSPHOR_COLOR;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      if (mood === '2') {
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(cx - 11, cy + 4);
+        ctx.quadraticCurveTo(cx, cy - 10, cx + 11, cy + 4);
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '3') {
+        if (isLeft && winkPhase > 0) {
+          ctx.lineWidth = 2.6;
+          if (winkPhase === 1 || winkPhase === 3) {
+            fillRoundedRectPath(cx - 13, cy - 5, 26, 10, 4);
+          } else {
+            ctx.beginPath();
+            ctx.moveTo(cx - 11, cy + 2);
+            ctx.quadraticCurveTo(cx, cy - 7, cx + 11, cy + 2);
+            ctx.stroke();
+          }
+        } else {
+          fillRoundedRectPath(cx - 13, cy - 16, 26, 32, 8);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '4') {
+        const breathe = Math.sin((now * animSpeed) / 520) * 1.4;
+        const barH = Math.max(4, Math.min(8, 5.5 + breathe));
+        fillRoundedRectPath(cx - 13, cy - barH / 2 + 2, 26, barH, 3);
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '5') {
+        const wobbleX = Math.cos((now * animSpeed) / 260) * 2.2;
+        const wobbleY = Math.sin((now * animSpeed) / 310) * 1.8;
+        const angleBase = ((now * animSpeed) / 380) * (isLeft ? 1 : -1);
+
+        ctx.translate(cx + wobbleX, cy + wobbleY);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        const turns = 2.25;
+        const maxR = 11.5;
+        const steps = 48;
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const r = 1.5 + t * (maxR - 1.5);
+          const theta = angleBase + t * turns * Math.PI * 2;
+          const px = Math.cos(theta) * r;
+          const py = Math.sin(theta) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '6') {
+        const tremor = Math.sin((now * animSpeed) / 95) * 0.6;
+        ctx.translate(cx, cy + tremor);
+        fillRoundedRectPath(-13, -10, 26, 20, 6);
+
+        ctx.globalCompositeOperation = 'destination-out';
+        ctx.fillStyle = '#000000';
+        ctx.beginPath();
+        if (isLeft) {
+          ctx.moveTo(-15, -14);
+          ctx.lineTo(15, -4);
+          ctx.lineTo(15, -14);
+        } else {
+          ctx.moveTo(15, -14);
+          ctx.lineTo(-15, -4);
+          ctx.lineTo(-15, -14);
+        }
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = PHOSPHOR_COLOR;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        if (isLeft) {
+          ctx.moveTo(-12, -11);
+          ctx.lineTo(12, -3);
+        } else {
+          ctx.moveTo(12, -11);
+          ctx.lineTo(-12, -3);
+        }
+        ctx.stroke();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '8') {
+        if (now < bounceHappyUntil) {
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(cx - 8, cy + 3);
+          ctx.quadraticCurveTo(cx, cy - 7, cx + 8, cy + 3);
+          ctx.stroke();
+        } else {
+          fillRoundedRectPath(cx - 9, cy - 11, 18, 22, 6);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (mood === '9') {
+        const bob = Math.sin((now * animSpeed) / 360) * 1.2;
+        if (isLeft) {
+          fillRoundedRectPath(cx - 13, cy - 18 + bob, 26, 26, 7);
+        } else {
+          fillRoundedRectPath(cx - 12, cy - 7 - bob, 24, 20, 6);
+        }
+        ctx.restore();
+        return;
+      }
+
+      if (mood === 'A') {
+        const pulse = 1 + Math.sin((now * animSpeed) / 210) * 0.14;
+        ctx.translate(cx, cy + 1);
+        ctx.scale(pulse, pulse);
+        ctx.beginPath();
+        ctx.moveTo(0, 11);
+        ctx.bezierCurveTo(-17, 1, -15, -13, -6, -13);
+        ctx.bezierCurveTo(-1.5, -13, 0, -9.5, 0, -7.5);
+        ctx.bezierCurveTo(0, -9.5, 1.5, -13, 6, -13);
+        ctx.bezierCurveTo(15, -13, 17, 1, 0, 11);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === 'B') {
+        const jitter = Math.sin((now * animSpeed) / 70) * 0.6;
+        ctx.translate(cx + jitter, cy);
+        fillRoundedRectPath(-14, -18, 28, 36, 11);
+        ctx.restore();
+        return;
+      }
+
+      if (mood === 'C') {
+        const phase = (now * animSpeed) / 165;
+        const hop = Math.abs(Math.sin(phase + (isLeft ? 0 : Math.PI * 0.65))) * -4.2;
+        const squash = 1 + Math.abs(Math.sin(phase + (isLeft ? 0 : Math.PI * 0.65))) * 0.14;
+
+        ctx.translate(cx, cy + hop);
+        ctx.scale(squash, 2 - squash);
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-12, 4);
+        ctx.quadraticCurveTo(0, -12, 12, 4);
+        ctx.stroke();
+
+        const sx = isLeft ? -15 : 15;
+        const sy = -11;
+        const rot = phase * 0.65 * (isLeft ? 1 : -1);
+        const outerR = 3.6 + Math.sin(phase * 1.4) * 0.8;
+        const innerR = 1.1;
+
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(rot);
+        ctx.beginPath();
+        for (let i = 0; i < 8; i++) {
+          const r = i % 2 === 0 ? outerR : innerR;
+          const a = (i * Math.PI) / 4;
+          const px = Math.cos(a) * r;
+          const py = Math.sin(a) * r;
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+        ctx.restore();
+        return;
+      }
+
+      if (mood === 'D') {
+        const p = getChargeBlushProgress(now);
+        const flutter = p > 0.2 ? Math.sin((now * animSpeed) / 140) * 0.55 * p : 0;
+        const eyeH = 32 - p * 4;
+        const eyeY = -eyeH / 2 + flutter;
+
+        ctx.translate(cx, cy);
+        fillRoundedRectPath(-13, eyeY, 26, eyeH, 8);
+
+        if (p > 0.05) {
+          const cheekX = isLeft ? -14 : 14;
+          const cheekY = 17;
+          ctx.globalAlpha = Math.min(1, p * 1.25);
+          ctx.lineWidth = 1.7;
+          for (let i = -1; i <= 1; i++) {
+            const ox = cheekX + i * 4.5;
+            ctx.beginPath();
+            ctx.moveTo(ox - 1.6, cheekY + 2.4);
+            ctx.lineTo(ox + 1.6, cheekY - 2.4);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        ctx.restore();
+        return;
+      }
+
+      ctx.translate(cx, cy);
+
+      if (previewBlinkStep === 2) {
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-11, 0);
+        ctx.lineTo(11, 0);
+        ctx.stroke();
+      } else if (previewBlinkStep === 1) {
+        fillRoundedRectPath(-13, -7, 26, 14, 4);
+      } else {
+        fillRoundedRectPath(-13, -16, 26, 32, 8);
+      }
+
+      ctx.restore();
+    }
+
+    function drawMouthCanvas(mood, lookOffsetX, eyeCy, now, faceCenterX = 64) {
+      if (!ctx || !showMouth) return;
+
+      ctx.save();
+      ctx.strokeStyle = PHOSPHOR_COLOR;
+      ctx.fillStyle = PHOSPHOR_COLOR;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 1.8;
+
+      const shiftX = (mood === '1' || (selectedCmd === '0' && mood === '1'))
+        ? lookOffsetX * 0.25
+        : 0;
+      const mx = faceCenterX + shiftX;
+      const my = mood === '8' ? eyeCy + 4.5 : eyeCy + 6;
+
+      if (mood === '2') {
+        ctx.beginPath();
+        ctx.moveTo(mx - 6, my - 1);
+        ctx.quadraticCurveTo(mx - 3, my + 4, mx, my + 1);
+        ctx.quadraticCurveTo(mx + 3, my + 4, mx + 6, my - 1);
+        ctx.stroke();
+      } else if (mood === '8') {
+        if (now < bounceHappyUntil) {
+          ctx.beginPath();
+          ctx.moveTo(mx - 4.5, my - 0.5);
+          ctx.quadraticCurveTo(mx, my + 3.2, mx + 4.5, my - 0.5);
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(mx - 3, my + 0.5);
+          ctx.lineTo(mx + 3, my + 0.5);
+          ctx.stroke();
+        }
+      } else if (mood === '3') {
+        const smirkLift = winkPhase === 2 ? -3.5 : -1.5;
+        ctx.beginPath();
+        ctx.moveTo(mx - 4, my + 1);
+        ctx.quadraticCurveTo(mx + 1, my + 2, mx + 6, my + smirkLift);
+        ctx.stroke();
+      } else if (mood === '4') {
+        ctx.beginPath();
+        ctx.ellipse(mx, my + 1, 2.6, 3.4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (mood === '5') {
+        const phase = (now * animSpeed) / 250;
+        ctx.beginPath();
+        ctx.moveTo(mx - 6, my + 1);
+        ctx.quadraticCurveTo(mx - 3, my - 2 + Math.sin(phase) * 1.4, mx, my + 1);
+        ctx.quadraticCurveTo(mx + 3, my + 4 - Math.sin(phase) * 1.4, mx + 6, my + 1);
+        ctx.stroke();
+      } else if (mood === '6') {
+        ctx.beginPath();
+        ctx.moveTo(mx - 5, my + 3);
+        ctx.quadraticCurveTo(mx, my - 2, mx + 5, my + 3);
+        ctx.stroke();
+      } else if (mood === '9') {
+        const wiggle = Math.sin((now * animSpeed) / 220) * 1.2;
+        ctx.beginPath();
+        ctx.moveTo(mx - 6, my + 1);
+        ctx.quadraticCurveTo(mx - 2, my - 2 + wiggle, mx, my + 1);
+        ctx.quadraticCurveTo(mx + 2, my + 4 - wiggle, mx + 6, my + 1);
+        ctx.stroke();
+      } else if (mood === 'A') {
+        const beatPhase = (now * animSpeed) / 210;
+        const beat = Math.sin(beatPhase);
+        const burstActive = now < loveBurstUntil;
+        const styleMode = burstActive
+          ? loveTapCount % 3
+          : Math.floor(((now * animSpeed) / 1400) % 3);
+        const pointerShift = lovePointerX * 2.2;
+
+        if (styleMode === 0) {
+          const smileDepth = 3.2 + Math.max(0, beat) * 1.6 + (burstActive ? 1.2 : 0);
+          ctx.beginPath();
+          ctx.moveTo(mx - 5 + pointerShift, my - 0.5);
+          ctx.quadraticCurveTo(mx + pointerShift, my + smileDepth, mx + 5 + pointerShift, my - 0.5);
+          ctx.stroke();
+        } else if (styleMode === 1) {
+          const puckerR = 2.4 + Math.max(0, beat) * 0.9 + (burstActive ? 0.8 : 0);
+          ctx.beginPath();
+          ctx.ellipse(mx + pointerShift, my + 1.2, puckerR * 1.05, puckerR * 0.9, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        } else {
+          const wDrop = 3.4 + Math.max(0, beat) * 1.4 + (burstActive ? 1.0 : 0);
+          ctx.beginPath();
+          ctx.moveTo(mx - 6 + pointerShift, my - 1);
+          ctx.quadraticCurveTo(mx - 3 + pointerShift, my + wDrop, mx + pointerShift, my + 0.8);
+          ctx.quadraticCurveTo(mx + 3 + pointerShift, my + wDrop, mx + 6 + pointerShift, my - 1);
+          ctx.stroke();
+        }
+      } else if (mood === 'B') {
+        ctx.beginPath();
+        ctx.ellipse(mx, my + 1.5, 2.8, 3.8, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      } else if (mood === 'C') {
+        const cheerOpen = 4.5 + Math.abs(Math.sin((now * animSpeed) / 165)) * 3.0;
+        ctx.beginPath();
+        ctx.moveTo(mx - 7, my - 1);
+        ctx.quadraticCurveTo(mx, my + cheerOpen + 1.5, mx + 7, my - 1);
+        ctx.closePath();
+        ctx.stroke();
+      } else if (mood === 'D') {
+        const p = getChargeBlushProgress(now);
+        const halfW = 4 + p * 3.5;
+        const phase = (now * animSpeed) / 160;
+        const amp = p * 2.1;
+        const steps = 16;
+
+        ctx.beginPath();
+        for (let i = 0; i <= steps; i++) {
+          const t = i / steps;
+          const x = mx - halfW + t * (halfW * 2);
+          const normalCurve = Math.sin(t * Math.PI) * 1.2 * (1 - p);
+          const squiggle = Math.sin(t * Math.PI * 3 + phase) * amp;
+          const y = my + 1 + normalCurve + squiggle;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(mx - 4, my + 1);
+        ctx.quadraticCurveTo(mx, my + 2.2, mx + 4, my + 1);
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function renderPreviewFrame(now) {
+      if (!ctx) return;
+
+      try {
+        const rawDelta = lastFrameTime ? Math.min(100, Math.max(0, now - lastFrameTime)) : 16.67;
+        lastFrameTime = now;
+        const stepScale = (rawDelta / 16.67) * animSpeed;
+        const activeMood = isChargerPlugged ? 'D' : previewMood;
+
+        if (!isChargerPlugged && selectedCmd === '0' && now >= nextRandomAt) {
+          const roll = Math.random();
+          if (roll < 0.26) {
+            previewMood = '1';
+            previewTargetX = Math.floor(Math.random() * 17) - 8;
+            previewTargetY = (Math.random() - 0.5) * 4;
+            doubleBlinkPending = false;
+            nextRandomAt = now + (5200 + Math.random() * 2600) / animSpeed;
+            nextGlanceAt = now + (2200 + Math.random() * 1600) / animSpeed;
+          } else if (roll < 0.40) {
+            previewMood = '2';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (3600 + Math.random() * 1800) / animSpeed;
+          } else if (roll < 0.51) {
+            previewMood = '3';
+          } else if (roll < 0.65) {
+            previewMood = '4';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (4400 + Math.random() * 2000) / animSpeed;
+          } else if (roll < 0.74) {
+            previewMood = '5';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (4400 + Math.random() * 2000) / animSpeed;
+          } else if (roll < 0.83) {
+            previewMood = '8';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            bounceX = 64;
+            bounceY = 32;
+            bounceVx = (Math.random() < 0.5 ? -1 : 1) * 0.72;
+            bounceVy = (Math.random() < 0.5 ? -1 : 1) * 0.48;
+            bounceHappyUntil = 0;
+            nextRandomAt = now + (5600 + Math.random() * 2200) / animSpeed;
+          } else if (roll < 0.88) {
+            previewMood = '9';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (4200 + Math.random() * 1800) / animSpeed;
+          } else if (roll < 0.92) {
+            previewMood = 'A';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (4000 + Math.random() * 1800) / animSpeed;
+          } else if (roll < 0.96) {
+            previewMood = 'B';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (3400 + Math.random() * 1500) / animSpeed;
+          } else {
+            previewMood = 'C';
+            previewTargetX = 0;
+            previewTargetY = 0;
+            nextRandomAt = now + (3800 + Math.random() * 1600) / animSpeed;
+          }
+        }
+
+        if (activeMood === '1') {
+          if (now >= nextGlanceAt) {
+            const glancePatterns = [
+              { x: -8, y: -1.5, hold: 2400 },
+              { x: 8, y: -1.0, hold: 2500 },
+              { x: 0, y: 1.5, hold: 2200 },
+              { x: -5, y: 1.5, hold: 2100 },
+              { x: 6, y: -2.0, hold: 2300 },
+            ];
+            const pick = glancePatterns[Math.floor(Math.random() * glancePatterns.length)];
+            previewTargetX = Math.abs(pick.x - previewTargetX) < 2 ? -pick.x : pick.x;
+            previewTargetY = pick.y;
+            nextGlanceAt = now + (pick.hold + Math.random() * 1100) / animSpeed;
+          }
+
+          if (now >= nextBlinkAt) {
+            previewBlinkStep = (previewBlinkStep + 1) % 3;
+            if (previewBlinkStep === 0) {
+              if (doubleBlinkPending) {
+                doubleBlinkPending = false;
+                nextBlinkAt = now + 190 / animSpeed;
+              } else {
+                doubleBlinkPending = Math.random() < 0.28;
+                nextBlinkAt = now + (2600 + Math.random() * 2200) / animSpeed;
+              }
+            } else if (previewBlinkStep === 1) {
+              nextBlinkAt = now + 85 / animSpeed;
+            } else {
+              nextBlinkAt = now + 135 / animSpeed;
+            }
+          }
+        } else {
+          previewBlinkStep = 0;
+          doubleBlinkPending = false;
+          if (activeMood !== '0') {
+            previewTargetY = 0;
+          }
+        }
+
+        if (activeMood === '3' && now >= nextWinkAt) {
+          winkPhase = (winkPhase + 1) % 4;
+          if (winkPhase === 0) {
+            nextWinkAt = now + 2600 / animSpeed;
+          } else if (winkPhase === 1) {
+            nextWinkAt = now + 110 / animSpeed;
+          } else if (winkPhase === 2) {
+            nextWinkAt = now + 680 / animSpeed;
+          } else {
+            nextWinkAt = now + 120 / animSpeed;
+          }
+        } else if (activeMood !== '3') {
+          winkPhase = 0;
+        }
+
+        const lookStepX = 0.14 * animSpeed;
+        if (previewLookX < previewTargetX) {
+          previewLookX = Math.min(previewTargetX, previewLookX + lookStepX);
+        } else if (previewLookX > previewTargetX) {
+          previewLookX = Math.max(previewTargetX, previewLookX - lookStepX);
+        }
+
+        const lookStepY = 0.08 * animSpeed;
+        if (previewLookY < previewTargetY) {
+          previewLookY = Math.min(previewTargetY, previewLookY + lookStepY);
+        } else if (previewLookY > previewTargetY) {
+          previewLookY = Math.max(previewTargetY, previewLookY - lookStepY);
+        }
+
+        ctx.fillStyle = SCREEN_BG_COLOR;
+        ctx.fillRect(0, 0, OLED_WIDTH, OLED_HEIGHT);
+
+        if (isCustomGifPlaying && preparedGifFrames.length > 0) {
+          const frameObj = preparedGifFrames[customPreviewFrameIdx % preparedGifFrames.length];
+          const stepDelay = Math.max(25, (frameObj.delayMs || 120) / animSpeed);
+          if (now - lastCustomPreviewAdvance >= stepDelay) {
+            lastCustomPreviewAdvance = now;
+            customPreviewFrameIdx = (customPreviewFrameIdx + 1) % preparedGifFrames.length;
+          }
+          if (frameObj && frameObj.canvas) {
+            ctx.drawImage(frameObj.canvas, 0, 0, OLED_WIDTH, OLED_HEIGHT);
+          }
+          requestAnimationFrame(renderPreviewFrame);
+          return;
+        }
+
+        if (activeMood === '8') {
+          const halfEyeSpan = 17;
+          const eyeHalfW = 9;
+          const eyeHalfH = showMouth ? 13 : 11;
+          const minX = halfEyeSpan + eyeHalfW + 2;
+          const maxX = OLED_WIDTH - (halfEyeSpan + eyeHalfW + 2);
+          const minY = eyeHalfH + 2;
+          const maxY = OLED_HEIGHT - (eyeHalfH + 2);
+
+          bounceX += bounceVx * stepScale;
+          bounceY += bounceVy * stepScale;
+
+          let bounced = false;
+          if (bounceX <= minX) {
+            bounceX = minX;
+            bounceVx = Math.abs(bounceVx);
+            bounced = true;
+          } else if (bounceX >= maxX) {
+            bounceX = maxX;
+            bounceVx = -Math.abs(bounceVx);
+            bounced = true;
+          }
+
+          if (bounceY <= minY) {
+            bounceY = minY;
+            bounceVy = Math.abs(bounceVy);
+            bounced = true;
+          } else if (bounceY >= maxY) {
+            bounceY = maxY;
+            bounceVy = -Math.abs(bounceVy);
+            bounced = true;
+          }
+
+          if (bounced) {
+            bounceHappyUntil = now + 420 / animSpeed;
+          }
+
+          const leftCx = bounceX - halfEyeSpan;
+          const rightCx = bounceX + halfEyeSpan;
+          drawSingleEyeCanvas(leftCx, bounceY, '8', 0, true, now);
+          drawSingleEyeCanvas(rightCx, bounceY, '8', 0, false, now);
+          drawMouthCanvas('8', 0, bounceY, now, bounceX);
+        } else {
+          const yOffset = activeMood === '2'
+            ? Math.sin((now * animSpeed) / 240) * 1.0
+            : activeMood === '1'
+              ? previewLookY
+              : 0;
+          const leftCx = 40 + previewLookX;
+          const rightCx = 88 + previewLookX;
+          const eyeCy = 32 + yOffset;
+
+          drawSingleEyeCanvas(leftCx, eyeCy, activeMood, previewBlinkStep, true, now);
+          drawSingleEyeCanvas(rightCx, eyeCy, activeMood, previewBlinkStep, false, now);
+          drawMouthCanvas(activeMood, previewLookX, eyeCy, now);
+
+          if (activeMood === '9') {
+            const qBob = Math.sin((now * animSpeed) / 300) * 1.4;
+            ctx.save();
+            ctx.strokeStyle = PHOSPHOR_COLOR;
+            ctx.fillStyle = PHOSPHOR_COLOR;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 1.6;
+            const qx = 113;
+            const qy = 11 + qBob;
+            ctx.beginPath();
+            ctx.arc(qx, qy, 3.2, Math.PI * 0.95, Math.PI * 0.3, false);
+            ctx.lineTo(qx, qy + 5.5);
+            ctx.stroke();
+            ctx.fillRect(qx - 0.9, qy + 8, 1.8, 1.8);
+            ctx.restore();
+          }
+
+          if (activeMood === 'B') {
+            const bBob = Math.sin((now * animSpeed) / 220) * 1.2;
+            ctx.save();
+            ctx.strokeStyle = PHOSPHOR_COLOR;
+            ctx.fillStyle = PHOSPHOR_COLOR;
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 2.0;
+            const bx = 113;
+            const by = 8 + bBob;
+            ctx.beginPath();
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx, by + 7.5);
+            ctx.stroke();
+            ctx.fillRect(bx - 1, by + 10.2, 2, 2);
+            ctx.restore();
+          }
+
+          if (activeMood === 'D') {
+            const pulseAlpha = 0.6 + 0.4 * Math.sin((now * animSpeed) / 220);
+            ctx.save();
+            ctx.globalAlpha = pulseAlpha;
+            ctx.fillStyle = PHOSPHOR_COLOR;
+            ctx.beginPath();
+            ctx.moveTo(115, 5);
+            ctx.lineTo(110, 12);
+            ctx.lineTo(113.5, 12);
+            ctx.lineTo(112, 18);
+            ctx.lineTo(118, 10.5);
+            ctx.lineTo(114.2, 10.5);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      } catch (err) {
+        showFeedback(`Preview render error: ${err.message}`, 'error');
+      }
+
+      requestAnimationFrame(renderPreviewFrame);
+    }
+
+    function updateLovePointerFromEvent(e) {
+      if (!mochiCanvas) return;
+      const rect = mochiCanvas.getBoundingClientRect();
+      if (!rect.width) return;
+      const relX = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      lovePointerX = Math.max(-1, Math.min(1, relX));
+    }
+
+    if (mochiCanvas) {
+      mochiCanvas.addEventListener('pointermove', (e) => {
+        updateLovePointerFromEvent(e);
+      });
+      mochiCanvas.addEventListener('pointerdown', (e) => {
+        updateLovePointerFromEvent(e);
+        if (previewMood === 'A' || selectedCmd === 'A') {
+          loveTapCount += 1;
+          loveBurstUntil = performance.now() + 900 / animSpeed;
+        }
+      });
+    }
+
+    window.addEventListener('resize', resizeMochiCanvas);
+    resizeMochiCanvas();
+    updateConnectionUI();
+    updateBatteryUI();
+    updateActiveButtonUI();
+    updateCustomGifControls();
+    configurePreviewForCommand('0');
+    requestAnimationFrame(renderPreviewFrame);
+  </script>
+</body>
+</html>
