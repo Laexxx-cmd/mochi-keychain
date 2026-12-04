@@ -575,6 +575,9 @@
     let bleWriteQueue = Promise.resolve();
     let speedCommitTimer = null;
     let lastHwSyncTs = 0;
+    let lastSpeedSentAt = 0;
+    let lastSpeedSentVal = null;
+    let lastLoopSlotBadgeIdx = -1;
 
     // =========================================================================
     // Preview Animation & Loop State
@@ -725,10 +728,38 @@
     function applySpeedValue(val) {
       const parsed = parseFloat(val);
       if (Number.isNaN(parsed)) return animSpeed;
+      const prevSpeed = animSpeed;
       animSpeed = Math.min(2.5, Math.max(0.25, Math.round(parsed * 20) / 20));
       if (speedSlider && parseFloat(speedSlider.value) !== animSpeed) {
         speedSlider.value = animSpeed.toFixed(2);
       }
+      if (speedValueLabel) {
+        speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
+      }
+      // Re-anchor animation/loop timers proportionally so changing speed never jumps or stalls
+      if (prevSpeed !== animSpeed) {
+        const now = performance.now();
+        lastFrameTime = now;
+        lastCustomPreviewAdvance = now;
+        lastLoopFrameAdvance = now;
+        if (loopSlotStartedAt) {
+          const elapsedScaled = (now - loopSlotStartedAt) * (prevSpeed / animSpeed);
+          loopSlotStartedAt = now - elapsedScaled;
+        }
+      }
+      return animSpeed;
+    }
+
+    function sendSpeedToHardware(sp, force = false) {
+      if (!isConnected || !bleCharacteristic) return Promise.resolve(false);
+      const now = performance.now();
+      if (!force && lastSpeedSentVal === sp && now - lastSpeedSentAt < 180) {
+        return Promise.resolve(true);
+      }
+      lastSpeedSentAt = now;
+      lastSpeedSentVal = sp;
+      return writeTextCommand(`S${sp.toFixed(2)}`);
+    }
       if (speedValueLabel) {
         speedValueLabel.textContent = `${animSpeed.toFixed(2)}×`;
       }
@@ -968,8 +999,9 @@
       if (speedCommitTimer) clearTimeout(speedCommitTimer);
       if (isConnected && bleCharacteristic) {
         speedCommitTimer = setTimeout(() => {
-          writeTextCommand(`S${sp.toFixed(2)}`);
-        }, 90);
+          speedCommitTimer = null;
+          sendSpeedToHardware(sp, false);
+        }, 70);
       }
     }
 
@@ -980,7 +1012,7 @@
       }
       const sp = applySpeedValue(val);
       if (isConnected && bleCharacteristic) {
-        const sent = await writeTextCommand(`S${sp.toFixed(2)}`);
+        const sent = await sendSpeedToHardware(sp, true);
         if (sent) {
           showFeedback(`Synced speed ${sp.toFixed(2)}× with ${bleDevice.name || NAME_PREFIX}.`, 'success');
         }
@@ -1010,6 +1042,7 @@
           isChargerPlugged = nextCmd === 'D';
           isCustomGifPlaying = false;
           isCustomLoopPlaying = false;
+          lastLoopSlotBadgeIdx = -1;
           configurePreviewForCommand(nextCmd);
           renderSavedGifsAndLoopUI();
           updateActiveButtonUI();
@@ -1017,13 +1050,17 @@
         }
       } else if (tag === 'SPD' || tag === 'SPEED' || tag === 'S') {
         const sp = parseFloat(parts[1]);
-        if (!Number.isNaN(sp)) applySpeedValue(sp);
+        if (!Number.isNaN(sp)) {
+          lastSpeedSentVal = sp;
+          applySpeedValue(sp);
+        }
       } else if (tag === 'CHG' || tag === 'CHARGING') {
         const chg = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
         isChargerPlugged = chg;
         if (chg) {
           isCustomGifPlaying = false;
           isCustomLoopPlaying = false;
+          lastLoopSlotBadgeIdx = -1;
           chargeStartedAt = performance.now();
         }
         updateActiveButtonUI();
@@ -1037,9 +1074,31 @@
           isCustomGifPlaying = true;
           isCustomLoopPlaying = false;
           isChargerPlugged = false;
+          lastLoopSlotBadgeIdx = -1;
+          customPreviewFrameIdx = 0;
+          lastCustomPreviewAdvance = performance.now();
         } else if (!playing) {
           isCustomGifPlaying = false;
         }
+        updateActiveButtonUI();
+        updateCustomGifControls();
+      } else if (tag === 'LOOP') {
+        const active = parts[1] === '1' || parts[1]?.toLowerCase() === 'true';
+        if (parts[2] !== undefined && customGifLoopEntries.length > 0) {
+          const slot = parseInt(parts[2], 10);
+          if (!Number.isNaN(slot)) {
+            loopSlotIdx = ((slot % customGifLoopEntries.length) + customGifLoopEntries.length) % customGifLoopEntries.length;
+            loopSlotFrameIdx = 0;
+            loopSlotStartedAt = performance.now();
+            lastLoopFrameAdvance = performance.now();
+          }
+        }
+        isCustomLoopPlaying = active && customGifLoopEntries.length > 0;
+        if (isCustomLoopPlaying) {
+          isCustomGifPlaying = false;
+          isChargerPlugged = false;
+        }
+        renderSavedGifsAndLoopUI();
         updateActiveButtonUI();
         updateCustomGifControls();
       } else if (tag === 'BAT' || tag === 'B') {
@@ -1058,7 +1117,10 @@
         }
         if (parts[2] !== undefined) {
           const sp = parseFloat(parts[2]);
-          if (!Number.isNaN(sp)) applySpeedValue(sp);
+          if (!Number.isNaN(sp)) {
+            lastSpeedSentVal = sp;
+            applySpeedValue(sp);
+          }
         }
         if (parts[3] !== undefined) {
           isChargerPlugged = parts[3] === '1' || parts[3].toLowerCase() === 'true';
@@ -1172,8 +1234,13 @@
         await setupBatteryMonitor(server);
 
         if (hwSyncedMode === null) await writeCommandByte(selectedCmd);
-        await writeTextCommand(`S${animSpeed.toFixed(2)}`);
+        await sendSpeedToHardware(animSpeed, true);
         await writeTextCommand(`INV:${invertColors ? 1 : 0}`);
+        if (isCustomLoopPlaying && customGifLoopEntries.length > 0) {
+          await writeTextCommand(`LOOP:1:${loopSlotIdx}`);
+        } else if (isCustomGifPlaying && preparedGifFrames.length > 0) {
+          await writeTextCommand('GPLAY:1');
+        }
 
         showFeedback(`Connected to ${bleDevice.name || NAME_PREFIX}. Preview synced with keychain.`, 'success');
       } catch (err) {
@@ -1417,10 +1484,16 @@
     async function extractFramesFromSource(source, mimeType, threshold) {
       const frames = [];
       const isBlob = source instanceof Blob;
+      const isGifDataUrl =
+        !isBlob &&
+        typeof source === 'string' &&
+        (mimeType === 'image/gif' || source.startsWith('data:image/gif'));
 
-      if (typeof ImageDecoder !== 'undefined' && isBlob && mimeType === 'image/gif') {
+      if (typeof ImageDecoder !== 'undefined' && (isBlob || isGifDataUrl) && (mimeType === 'image/gif' || isGifDataUrl)) {
         try {
-          const arrayBuffer = await source.arrayBuffer();
+          const arrayBuffer = isBlob
+            ? await source.arrayBuffer()
+            : await (await fetch(source)).arrayBuffer();
           const decoder = new ImageDecoder({ data: arrayBuffer, type: 'image/gif' });
           await decoder.tracks.ready;
           const track = decoder.tracks.selectedTrack;
@@ -1890,19 +1963,27 @@
           const now = performance.now();
           loopSlotStartedAt = now;
           lastLoopFrameAdvance = now;
+          lastLoopSlotBadgeIdx = loopSlotIdx;
           isCustomLoopPlaying = true;
           renderSavedGifsAndLoopUI();
           updateCustomGifControls();
           updateActiveButtonUI();
+          if (isConnected && bleCharacteristic) {
+            await writeTextCommand(`LOOP:1:${loopSlotIdx}`);
+          }
         } catch (err) {
           isCustomLoopPlaying = false;
           showFeedback(`Failed to start loop: ${err.message}`, 'error');
         }
       } else {
         isCustomLoopPlaying = false;
+        lastLoopSlotBadgeIdx = -1;
         renderSavedGifsAndLoopUI();
         updateCustomGifControls();
         updateActiveButtonUI();
+        if (isConnected && bleCharacteristic) {
+          await writeTextCommand('LOOP:0');
+        }
       }
     }
 
@@ -2364,7 +2445,7 @@
       }
 
       try {
-        if (isConnected && rxCharacteristic && now - lastHwSyncTs > 4500) {
+        if (isConnected && rxCharacteristic && now - lastHwSyncTs > 2500) {
           lastHwSyncTs = now;
           writeTextCommand('SYNC?');
         }
@@ -2445,7 +2526,8 @@
           const slotCount = customGifLoopEntries.length;
           const curIdx = loopSlotIdx % slotCount;
           const activeEntry = customGifLoopEntries[curIdx];
-          const slotDurationMs = Math.max(500, sanitizeLoopDuration(activeEntry.durationSec) * 1000);
+          // Scale slot hold duration by animSpeed so speed slider also controls loop cadence smoothly
+          const slotDurationMs = Math.max(250, (sanitizeLoopDuration(activeEntry.durationSec) * 1000) / Math.max(0.25, animSpeed));
           if (!loopSlotStartedAt) loopSlotStartedAt = now;
 
           if (now - loopSlotStartedAt >= slotDurationMs && slotCount > 1) {
@@ -2461,16 +2543,39 @@
             loopSlotFrameIdx = 0;
             loopSlotStartedAt = now;
             lastLoopFrameAdvance = now;
+            if (isConnected && bleCharacteristic) {
+              writeTextCommand(`LOOP:1:${loopSlotIdx}`);
+            }
+          }
+
+          if (lastLoopSlotBadgeIdx !== loopSlotIdx) {
+            lastLoopSlotBadgeIdx = loopSlotIdx;
             if (activeModeLabel) {
-              const nextEntry = customGifLoopEntries[loopSlotIdx];
-              activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${slotCount} (${sanitizeLoopDuration(nextEntry.durationSec).toFixed(1)}s)`;
+              const curSlotEntry = customGifLoopEntries[loopSlotIdx];
+              activeModeLabel.textContent = `Loop ${loopSlotIdx + 1}/${slotCount} (${sanitizeLoopDuration(curSlotEntry.durationSec).toFixed(1)}s)`;
+            }
+            // Highlight active slot card without rebuilding the entire list or re-decoding frames
+            if (customLoopItems) {
+              const cards = Array.from(customLoopItems.children);
+              cards.forEach((card, i) => {
+                if (i >= customGifLoopEntries.length) return;
+                const isCur = i === loopSlotIdx;
+                card.className = isCur
+                  ? 'flex flex-col gap-1.5 rounded-lg border border-blue-400/70 bg-blue-500/15 p-2 text-[11px] text-slate-100'
+                  : 'flex flex-col gap-1.5 rounded-lg border border-oled-border bg-oled-card p-2 text-[11px] text-slate-200';
+                const titleEl = card.querySelector('span');
+                const rec = savedGifRecords.find((r) => r.id === customGifLoopEntries[i].id);
+                if (titleEl && rec) {
+                  titleEl.textContent = `${i + 1}. ${rec.name || 'GIF'}${isCur ? ' • Playing' : ''}`;
+                }
+              });
             }
           }
 
           const currentSlotFrames = loopCachedSlots[loopSlotIdx] || [];
           if (currentSlotFrames.length > 0) {
             const frameObj = currentSlotFrames[loopSlotFrameIdx % currentSlotFrames.length];
-            const stepDelay = Math.max(40, (frameObj.delayMs || 120) / animSpeed);
+            const stepDelay = Math.max(16, (frameObj.delayMs || 120) / Math.max(0.25, animSpeed));
             if (now - lastLoopFrameAdvance >= stepDelay) {
               lastLoopFrameAdvance = now;
               loopSlotFrameIdx = (loopSlotFrameIdx + 1) % currentSlotFrames.length;
